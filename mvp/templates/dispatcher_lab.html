@@ -1,0 +1,92 @@
+{% macro portfolio_row(title, metrics, budget, state='') %}
+<tr>
+  <th scope="row">{{title}}{% if state=='feasible' %}<small>Допустимый план</small>{% endif %}</th>
+  <td>{{metrics.count}}</td><td><span title="{{metrics.spent|money}}">{{metrics.spent|money(true)}}</span>{% if metrics.spent > budget %}<small class="negative-text">Выше бюджета</small>{% endif %}</td>
+  <td title="{{metrics.gross|money}}">{{metrics.gross|money(true)}}</td>
+  <td title="{{metrics.net|money}}" class="{{'positive-text' if metrics.net > 0 else 'negative-text' if metrics.net < 0 else ''}}">{{metrics.net|money(true)}}</td>
+  <td title="{{metrics.low|money}}">{{metrics.low|money(true)}}</td>
+  <td>{{metrics.payback or '—'}}</td><td title="{{metrics.value|money}}">{{metrics.value|money(true)}}</td>
+</tr>
+{% endmacro %}
+{% macro portfolio_columns() %}
+<thead><tr><th>Вариант</th><th>Мер</th><th>Смета</th><th>Экономия</th><th>Чистый эффект</th><th>Нижний эффект</th><th>Окупаемость к</th><th>С учётом риска</th></tr></thead>
+{% endmacro %}
+{% macro portfolio_changes(title, added, removed) %}
+{% if added or removed %}
+  <details class="dispatch-method lab-detail"><summary>{{title}}</summary>
+    <ul class="scenario-items">{% for label, items in [('Добавлено',added),('Убрано',removed)] %}{% for item in items %}
+      <li><b>{{label}}</b> <span>{{item.branch_name}} · {{item.title}}</span></li>
+    {% endfor %}{% endfor %}</ul>
+  </details>
+{% endif %}
+{% endmacro %}
+
+<section class="dispatch-actions decision-lab" id="laboratory" aria-labelledby="laboratory-title">
+  <div class="dispatch-heading">
+    <div><h2 id="laboratory-title">Лаборатория решений</h2><p>Закрепляйте и исключайте меры в списке. Диспетчер заново подбирает остальной портфель.</p></div>
+    <div class="product-actions">
+      <a href="#decisions">К списку мер</a>
+      <a class="btn" href="{{url_for('dispatcher_page', _anchor='laboratory', **dict(query, ref=reference_link))}}" data-plan-accept>{{'Заменить исходный вариант' if reference_token else 'Зафиксировать для сравнения'}}</a>
+      {% if restore_query %}<a href="{{url_for('dispatcher_page', _anchor='laboratory', **restore_query)}}">Открыть исходный</a>{% endif %}
+      {% if reference_token %}<a href="{{url_for('dispatcher_page', _anchor='laboratory', **dict(query, ref=none))}}">Убрать сравнение</a>{% endif %}
+    </div>
+  </div>
+  {% if params.locks or params.excluded %}
+  <div class="constraint-chips">
+    <span>Закреплено <b>{{params.locks|length}}</b></span><span>Исключено <b>{{params.excluded|length}}</b></span>
+    <a href="{{url_for('dispatcher_page', _anchor='decisions', **dict(query, lock=[], exclude=[]))}}">Сбросить ограничения</a>
+  </div>
+  <details class="dispatch-method lab-detail">
+    <summary>Управлять закреплениями и исключениями</summary>
+    <ul class="scenario-items">
+      {% for key in params.locks + params.excluded %}
+      {% set item = constrained_options.get(key) %}
+      <li><span>{% if item %}<b>{{item.branch_name}}</b> · {{item.title}}{% else %}{{key}} · мера недоступна{% endif %}</span>
+        {% if key in params.locks %}<a href="{{url_for('dispatcher_page',_anchor='laboratory',**dict(query,lock=params.locks|reject('equalto',key)|list))}}" data-plan-accept>Открепить меру</a>
+        {% else %}<a href="{{url_for('dispatcher_page',_anchor='laboratory',**dict(query,exclude=params.excluded|reject('equalto',key)|list))}}" data-plan-accept>Вернуть меру</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% if reference_note %}<p class="dispatch-notice">{{reference_note}}</p>{% endif %}
+  {% if comparison %}
+  <div class="lab-comparison">
+    <h3>Исходный и текущий варианты</h3>
+    <p>Исходный · {{comparison.params.budget|money(true)}} · {{comparison.params.horizon}} мес. · осторожность {{comparison.params.risk}}%. Текущий · {{params.budget|money(true)}} · {{params.horizon}} мес. · осторожность {{params.risk}}%.</p>
+    {% if comparison.status=='infeasible' or plan.status=='infeasible' %}
+      <p class="dispatch-notice">Один из вариантов недопустим при заданных ограничениях.</p>
+    {% else %}
+      <p>Добавлено мер <b>{{comparison.added|length}}</b> · убрано <b>{{comparison.removed|length}}</b>. Оба варианта пересчитаны на текущих данных. Последний столбец учитывает осторожность каждого варианта.</p>
+      <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
+      {{portfolio_row('Исходный',comparison.metrics,comparison.params.budget,comparison.status)}}
+      {{portfolio_row('Текущий',current_metrics,params.budget,plan.status)}}
+      </tbody></table></div>
+      {{portfolio_changes('Какие меры изменились', comparison.added, comparison.removed)}}
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if plan.strategies and plan.options %}
+  <details class="dispatch-method lab-detail" {% if not comparison %}open{% endif %}>
+    <summary>Сравнить способы отбора</summary>
+    <p>Один список кандидатов, сметы, бюджет и горизонт. Простые способы заполняют бюджет по порядку. Все результаты оценены при текущей осторожности.</p>
+    <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
+      {% for title, metrics, status in plan.strategies %}{{portfolio_row(title,metrics,params.budget,status)}}{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% endif %}
+  {% if plan.sensitivity %}
+  <details class="dispatch-method lab-detail">
+    <summary>Проверить при ухудшении условий</summary>
+    <p>Тарифы −10%, достижимая доля экономии −25%, сметы +20%. Допущения действуют только в этом сравнении.</p>
+    <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
+      {{portfolio_row('Сохранить текущий набор',plan.sensitivity.kept,params.budget)}}
+      {% if plan.sensitivity.replanned %}{{portfolio_row('Пересобрать портфель',plan.sensitivity.replanned,params.budget,plan.sensitivity.status)}}{% endif %}
+    </tbody></table></div>
+    {% if plan.sensitivity.budget_blocked %}<p>Сметы закреплённых мер выше бюджета. Пересборка невозможна.</p>
+    {% else %}<p>При пересборке сохраняется {{plan.sensitivity.kept_count}} из {{current_metrics.count}} текущих мер.</p>
+        {{portfolio_changes('Какие меры изменились в стресс-сценарии',plan.sensitivity.added,plan.sensitivity.removed)}}
+    {% endif %}
+  </details>
+  {% endif %}
+</section>

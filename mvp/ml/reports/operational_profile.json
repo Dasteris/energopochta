@@ -1,0 +1,154 @@
+{
+  "electricity": {
+    "n": 1500,
+    "seasonal": {
+      "mae": 430.3188,
+      "wape_pct": 12.11
+    },
+    "profile": {
+      "mae": 550.9828,
+      "wape_pct": 15.51
+    },
+    "coverage_pct": 76.8,
+    "gradual_overuse": {
+      "n": 58,
+      "seasonal": {
+        "mae": 1047.7846,
+        "wape_pct": 28.02
+      },
+      "profile": {
+        "mae": 1064.2671,
+        "wape_pct": 28.46
+      },
+      "coverage_pct": 12.07
+    },
+    "by_lead": {
+      "1": {
+        "coverage_pct": 76.8,
+        "calibration_n": 2000
+      },
+      "2": {
+        "coverage_pct": 78.0,
+        "calibration_n": 2000
+      },
+      "3": {
+        "coverage_pct": 75.6,
+        "calibration_n": 2000
+      }
+    }
+  },
+  "gas": {
+    "n": 1500,
+    "seasonal": {
+      "mae": 1.7751,
+      "wape_pct": 16.89
+    },
+    "profile": {
+      "mae": 2.6052,
+      "wape_pct": 24.78
+    },
+    "coverage_pct": 83.67,
+    "gradual_overuse": {
+      "n": 45,
+      "seasonal": {
+        "mae": 3.1725,
+        "wape_pct": 28.93
+      },
+      "profile": {
+        "mae": 3.4027,
+        "wape_pct": 31.03
+      },
+      "coverage_pct": 53.33
+    },
+    "by_lead": {
+      "1": {
+        "coverage_pct": 78.2,
+        "calibration_n": 2000
+      },
+      "2": {
+        "coverage_pct": 86.8,
+        "calibration_n": 2000
+      },
+      "3": {
+        "coverage_pct": 86.0,
+        "calibration_n": 2000
+      }
+    }
+  },
+  "heat": {
+    "n": 1500,
+    "seasonal": {
+      "mae": 2.4767,
+      "wape_pct": 15.76
+    },
+    "profile": {
+      "mae": 3.6087,
+      "wape_pct": 22.96
+    },
+    "coverage_pct": 85.13,
+    "gradual_overuse": {
+      "n": 54,
+      "seasonal": {
+        "mae": 5.7791,
+        "wape_pct": 28.02
+      },
+      "profile": {
+        "mae": 5.2418,
+        "wape_pct": 25.42
+      },
+      "coverage_pct": 62.96
+    },
+    "by_lead": {
+      "1": {
+        "coverage_pct": 79.8,
+        "calibration_n": 2000
+      },
+      "2": {
+        "coverage_pct": 87.8,
+        "calibration_n": 2000
+      },
+      "3": {
+        "coverage_pct": 87.8,
+        "calibration_n": 2000
+      }
+    }
+  },
+  "water": {
+    "n": 1500,
+    "seasonal": {
+      "mae": 7.7268,
+      "wape_pct": 17.69
+    },
+    "profile": {
+      "mae": 9.3611,
+      "wape_pct": 21.43
+    },
+    "coverage_pct": 83.47,
+    "gradual_overuse": {
+      "n": 28,
+      "seasonal": {
+        "mae": 11.3006,
+        "wape_pct": 23.65
+      },
+      "profile": {
+        "mae": 9.7242,
+        "wape_pct": 20.35
+      },
+      "coverage_pct": 60.71
+    },
+    "by_lead": {
+      "1": {
+        "coverage_pct": 81.2,
+        "calibration_n": 2000
+      },
+      "2": {
+        "coverage_pct": 85.2,
+        "calibration_n": 2000
+      },
+      "3": {
+        "coverage_pct": 84.0,
+        "calibration_n": 2000
+      }
+    }
+  }
+}

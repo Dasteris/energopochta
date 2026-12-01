@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <title>ЭнергоПочта</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./launch.css">
+  <script type="module" src="./launch.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <span>ЭнергоПочта</span>
+    <span id="storage">Демо на синтетических данных</span>
+  </header>
+  <main>
+    <section id="loading" aria-labelledby="title">
+      <img width="54" height="54" src="./icon.svg" alt="">
+      <h1 id="title">Открываем ЭнергоПочту</h1>
+      <p id="status" role="status">Проверяем браузер</p>
+      <progress aria-label="Прогресс запуска" id="progress"></progress>
+      <button type="button" id="retry" hidden>Повторить запуск</button>
+      <noscript><p>Для запуска демо включите JavaScript.</p></noscript>
+    </section>
+    <iframe id="workspace" title="Рабочее пространство ЭнергоПочты" hidden></iframe>
+  </main>
+</body>
+</html>

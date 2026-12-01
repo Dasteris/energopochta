@@ -1,0 +1,59 @@
+{
+  "selected_model": "random_forest",
+  "validation": {
+    "random_forest": {
+      "mean_normalized_mae": 0.2898056970851376
+    },
+    "hist_gradient_boosting": {
+      "mean_normalized_mae": 2.1730278706917274
+    }
+  },
+  "per_resource": {
+    "electricity": {
+      "model_mae": 294.00454797552544,
+      "baseline_mae": 394.371916,
+      "model_rmse": 738.6454642008603,
+      "wape_percent": 8.548569281452096,
+      "smape_percent": 7.975555213160805,
+      "median_actual": 2469.6045,
+      "test_rows": 2500
+    },
+    "gas": {
+      "model_mae": 1.379152649741253,
+      "baseline_mae": 2.1421548,
+      "model_rmse": 3.056539262751406,
+      "wape_percent": 16.701412210784543,
+      "smape_percent": 19.783695401804398,
+      "median_actual": 5.269,
+      "test_rows": 2500
+    },
+    "heat": {
+      "model_mae": 2.1134595747512273,
+      "baseline_mae": 3.1425964,
+      "model_rmse": 4.419790725533746,
+      "wape_percent": 17.139686524920737,
+      "smape_percent": 19.5798179843706,
+      "median_actual": 7.886,
+      "test_rows": 2500
+    },
+    "water": {
+      "model_mae": 6.638498371321819,
+      "baseline_mae": 8.3382916,
+      "model_rmse": 14.087835837761576,
+      "wape_percent": 15.017127948164411,
+      "smape_percent": 15.28534062365965,
+      "median_actual": 29.1805,
+      "test_rows": 2500
+    }
+  },
+  "split": {
+    "train_start": "2025-04-01",
+    "train_end": "2026-03-01",
+    "validation_start": "2026-04-01",
+    "validation_end": "2026-07-01",
+    "test_start": "2026-08-01",
+    "test_end": "2026-12-01"
+  },
+  "test_rows": 10000,
+  "note": "Временное разделение по целевому месяцу. Будущие фактические температура и посещаемость не используются как признаки. Тариф для оценки стоимости в прогнозе предполагается неизменным. Данные синтетические."
+}

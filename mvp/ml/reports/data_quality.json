@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [],
+  "branches": 500,
+  "readings": 48000,
+  "resources": [
+    "electricity",
+    "gas",
+    "heat",
+    "water"
+  ],
+  "date_min": "2025-01-01",
+  "date_max": "2026-12-01",
+  "anomaly_rate": 0.06047916666666667
+}

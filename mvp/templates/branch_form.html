@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block page_title %}{{'Редактирование отделения' if branch else 'Новое отделение'}}{% endblock %}
+{% block content %}
+{% set selected=branch or {} %}
+<form method="post" class="panel form-grid">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+  {% if not branch %}<label>ID (можно оставить пустым)<input name="branch_id" type="number"></label>{% endif %}
+  <label>Название<input name="branch_name" value="{{selected.get('branch_name','')}}" required></label>
+  <label>Регион<input name="region" value="{{selected.get('region','')}}" required {% if branch and current_user.role!='admin' %}readonly{% endif %}></label>
+  <label>Климатическая зона<select name="climate_zone">
+    {% for code,label in [('temperate','Умеренная'),('cold','Холодная'),('warm','Тёплая')] %}<option value="{{code}}" {% if selected.get('climate_zone')==code %}selected{% endif %}>{{label}}</option>{% endfor %}
+  </select></label>
+  <label>Тип отделения<select name="branch_type">
+    {% set active_types=directory_data.get('branch_type',[]) %}
+    {% if branch and branch.branch_type not in active_types %}<option selected>{{branch.branch_type}}</option>{% endif %}
+    {% for kind in active_types %}<option {% if selected.get('branch_type')==kind %}selected{% endif %}>{{kind}}</option>{% endfor %}
+  </select></label>
+  <label>Площадь, м²<input name="area_m2" type="number" step="any" min="1" value="{{selected.get('area_m2','')}}" required></label>
+  <label>Этажность<input name="floors" type="number" min="1" value="{{selected.get('floors',1)}}"></label>
+  <label>Часов работы в день<input name="open_hours_per_day" type="number" min="1" max="24" value="{{selected.get('open_hours_per_day',8)}}"></label>
+  <label>Посетителей в месяц<input name="monthly_visitors" type="number" min="0" value="{{selected.get('monthly_visitors',0)}}"></label>
+  <label>Ответственный<input name="responsible" value="{{selected.get('responsible') or ''}}"></label>
+  <label class="wide">Адрес<input name="address" value="{{selected.get('address') or ''}}"></label>
+  <label>Режим работы<input name="opening_hours" value="{{selected.get('opening_hours') or ''}}" placeholder="Пн–Пт 09:00–18:00"></label>
+  <label class="wide">Примечание<textarea name="notes">{{selected.get('notes') or ''}}</textarea></label>
+  {% for f in custom_fields %}
+  <label>{{f.name}}
+    {% if f.field_type=='boolean' %}
+      <select name="field_{{f.id}}" {% if f.required %}required{% endif %}><option value="">Не указано</option>{% for value in ['Да','Нет'] %}<option {% if f.value==value %}selected{% endif %}>{{value}}</option>{% endfor %}</select>
+    {% else %}
+      <input type="{{f.field_type}}" {% if f.field_type=='number' %}step="any"{% endif %} name="field_{{f.id}}" value="{{f.value or ''}}" {% if f.required %}required{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  <div class="wide"><button class="btn primary">Сохранить отделение</button>
+    <a class="btn" href="{{url_for('branch_detail',branch_id=branch.branch_id) if branch else url_for('branches_page')}}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

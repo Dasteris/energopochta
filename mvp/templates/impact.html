@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block page_title %}Мероприятия и результаты{% endblock %}
+{% block content %}
+<p class="journey"><a href="{{url_for('insights')}}">Найти проблему</a> → назначить мероприятие → <a href="{{url_for('works_page')}}">выполнить работу</a> → оценить результат</p>
+<details class="panel supporting-data"><summary>Как рассчитан результат</summary>
+  <p>Сравниваются три полных месяца до и после. Расход нормируется на посещаемость или площадь. Изменение оценивается по средневзвешенному тарифу базового периода. При наличии хотя бы пяти сопоставимых отделений учитывается их медианная динамика. Результат показывает наблюдаемое изменение.</p>
+</details>
+{% if current_user['role'] in ['admin','regional_manager','manager','maintenance'] %}
+<details class="panel supporting-data" {% if show_create %}open{% endif %}>
+  <summary>Создать мероприятие</summary>
+  {% if signal %}
+  <div class="notice"><b>{{signal.diagnosis}} · {{signal.period}}</b>
+    <p>Факт {{signal.actual_consumption}}, база сравнения {{signal.peer_consumption}}. Объектов в группе {{signal.peer_count}}.</p>
+    <p>Потенциал при назначении {{'{:,.2f}'.format(signal.estimated_monthly_saving_rub)}} ₽/мес.</p>
+  </div>
+  {% endif %}
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+    {% if signal %}
+    <input type="hidden" name="branch_id" value="{{signal.branch_id}}">
+    <input type="hidden" name="resource" value="{{signal.resource}}">
+    <input type="hidden" name="signal_period" value="{{signal.period}}">
+    <p>{{signal.branch_name}} · {{historical_resources.get(signal.resource,(signal.resource,''))[0]}}</p>
+    {% else %}
+    <label>Отделение<select name="branch_id" required>{% for b in branches %}<option value="{{b.branch_id}}" {% if prefill.branch_id==b.branch_id|string %}selected{% endif %}>{{b.branch_name}} · {{b.branch_id}}</option>{% endfor %}</select></label>
+    <label>Ресурс<select name="resource">{% for k,v in resource_names.items() %}<option value="{{k}}" {% if prefill.resource==k %}selected{% endif %}>{{v[0]}}</option>{% endfor %}</select></label>
+    {% endif %}
+    <label>Название меры<input name="title" required value="{{prefill.title}}" placeholder="Проверка графика отопления"></label>
+    <label>Плановая дата<input type="date" name="planned_date" value="{{today}}" required><small>Базовая линия — три полных календарных месяца до месяца плановой даты.</small></label>
+    <label>Ответственный<input name="responsible" placeholder="ФИО / служба"></label>
+    <label>Бюджет, ₽<input type="number" name="investment_rub" min="0" step="100" value="0"></label>
+    <label class="wide">Что нужно сделать<textarea name="action" required placeholder="Проверить настройки, провести замеры, зафиксировать результат…">{{prefill.action}}</textarea></label>
+    {% for f in work_fields %}
+    <label>{{f.name}}
+      {% if f.field_type=='boolean' %}
+      <select name="field_{{f.id}}" {% if f.required %}required{% endif %}><option value="">Не указано</option><option>Да</option><option>Нет</option></select>
+      {% else %}
+      <input type="{{f.field_type}}" name="field_{{f.id}}" {% if f.field_type=='number' %}step="any"{% endif %} {% if f.required %}required{% endif %}>
+      {% endif %}
+    </label>
+    {% endfor %}
+    <div class="wide"><button class="btn primary">Создать мероприятие и задачу</button></div>
+  </form>
+</details>
+{% endif %}
+<section id="impact-journal">
+  <div class="panel-head"><h2>Журнал мероприятий</h2>{% if filters.region or filters.type %}<a href="{{url_for('impact_page',_anchor='impact-journal')}}">Все мероприятия</a>{% endif %}</div>
+  {% for x in items %}
+  <article class="panel measure-card" id="measure-{{x.id}}">
+    <div class="panel-head">
+      <div><div class="signal-meta"><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a><span>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</span></div>
+      <h2>{{x.title}}</h2></div>
+      <span class="status {{x.work_status}}">{{x.stage}}</span>
+    </div>
+    <div class="measure-grid">
+      <div>
+        <h3>Связанная работа</h3>
+        <p>{{x.action}}</p>
+        <p>План {{x.planned_date}} · {{x.responsible or 'Исполнитель не указан'}}</p>
+        {% if x.completed_date %}<p>Работа выполнена {{x.completed_date}}</p>{% endif %}
+        {% if x.work_id %}<a href="{{url_for('works_page',work_id=x.work_id,_anchor='work-journal')}}">Открыть связанную работу</a>{% endif %}
+        <details class="method-note"><summary>Базовый период {{x.baseline_start}} — {{x.baseline_end}}</summary>
+          <p>В среднем за месяц {{'{:,.2f}'.format(x.baseline_avg_consumption or 0)}} ед. · {{'{:,.2f}'.format(x.baseline_avg_cost or 0)}} ₽</p>
+        </details>
+      </div>
+      <div class="measure-result">
+        <h3>Экономический эффект</h3>
+        {% if x.signal %}<p>Потенциал при назначении <b>{{'{:,.2f}'.format(x.signal.estimated_monthly_saving_rub)}} ₽/мес.</b></p>
+        <details class="method-note"><summary>Обоснование · {{x.signal.period}}</summary>
+          <p>{{x.signal.explanation}} Факт {{x.signal.actual_consumption}} · база {{x.signal.peer_consumption}} · {{x.signal.peer_count}} объектов.</p>
+        </details>{% endif %}
+        {% if x.status=='measured' %}
+          <b>Оценка по показаниям {{'{:,.2f}'.format(x.estimated_monthly_saving_rub)}} ₽/мес.</b>
+          <small>Оценка снижения удельного потребления: {{'%+.1f'|format(x.saving_pct)}}%</small>
+          <small>Период: {{x.post_start}} — {{x.post_end}}</small>
+          <details class="method-note"><summary>Расчёт и сопоставимая группа</summary><p>{{x.measurement_note}}</p></details>
+          {% if x.review_needed %}<small>Показания или карточки сети изменились после оценки. Перепроверьте результат за тот же период.</small>{% endif %}
+        {% endif %}
+        {% if x.work_status=='completed' and current_user.role in ['admin','regional_manager','manager','maintenance'] %}
+          {% if x.stage=='Ожидаются данные' %}<p>Для оценки нужны показания за три полных месяца после завершения. Первый период заканчивается {{x.earliest_end}}.</p>{% endif %}
+          <details class="method-note" {% if x.stage!='Ожидаются данные' %}open{% endif %}><summary>Период оценки</summary>
+          <form method="post" action="{{url_for('evaluate_impact',intervention_id=x.id)}}" class="stack">
+            <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+            <label>Начало периода после выполнения<input type="date" name="post_start" value="{{x.post_start or x.earliest_start}}" required></label>
+            <label>Последний день периода<input type="date" name="post_end" value="{{x.post_end or x.earliest_end}}" required></label>
+            <small>Нужны показания за три полных месяца. Первый возможный период завершится {{x.earliest_end}}.</small>
+            <button class="btn small">{{'Пересчитать результат' if x.status=='measured' else 'Оценить результат'}}</button>
+          </form>
+          </details>
+        {% elif x.work_status!='completed' %}<small>Сначала завершите связанную задачу в календаре работ.</small>{% endif %}
+      </div>
+    </div>
+  </article>
+  {% else %}<p class="notice">В выбранной области пока нет мероприятий. <a href="{{url_for('insights',region=filters.region,type=filters.type)}}">Открыть диагностику</a></p>{% endfor %}
+</section>
+{% endblock %}

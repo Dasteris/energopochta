@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block page_title %}Диспетчер{% endblock %}
+{% block content %}
+<section class="dispatch-actions dispatch">
+  <div class="dispatch-heading"><h2>Учёт в отделении</h2></div>
+  <div class="dispatch-heading employee-links">
+    <a class="btn primary" href="{{url_for('readings_page')}}">Внести показание</a>
+    <a class="btn" href="{{url_for('meter_photos_page')}}">Загрузить фото счётчика</a>
+    <a href="{{url_for('notifications_page')}}">Напоминания →</a>
+  </div>
+</section>
+{% endblock %}

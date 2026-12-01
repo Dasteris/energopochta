@@ -1,0 +1,17 @@
+{% macro work_fields(fields) %}
+  {% if fields %}<div class="dispatch-custom">{% for field in fields %}
+      <label>{{field.name}}
+        {% if field.field_type == 'boolean' %}<select name="field_{{field.id}}" {% if field.required %}required{% endif %}><option value="">Не указано</option><option>Да</option><option>Нет</option></select>
+        {% else %}<input name="field_{{field.id}}" type="{{field.field_type if field.field_type in ('date','number') else 'text'}}" {% if field.field_type=='number' %}step="any"{% endif %} {% if field.required %}required{% endif %}>
+        {% endif %}
+      </label>
+  {% endfor %}</div>{% endif %}
+{% endmacro %}
+{% macro confirm_review(works) %}
+  {% if works %}<div class="dispatch-review">
+    <details class="dispatch-method"><summary>Открытые работы без ресурса · {{works|length}}</summary>
+      <ul>{% for work in works %}<li><a href="{{url_for('works_page',work_id=work.work_id,_anchor='work-journal')}}">{{work.branch_name}} · {{work.work_type}} · {{work.planned_date}}</a></li>{% endfor %}</ul>
+    </details>
+    <label class="check"><input type="checkbox" name="reviewed_works" value="yes" required> Проверил пересечения с работами без указанного ресурса</label>
+  </div>{% endif %}
+{% endmacro %}

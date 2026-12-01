@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}ЭнергоПочта{% endblock %}</title>
+  <link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='dispatcher.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='product.css')}}">
+  <link rel="manifest" href="{{url_for('pwa_manifest')}}">
+  <meta name="theme-color" content="#10233f">
+  <meta name="description" content="Управление ресурсами, работами и энергоэффективностью сети отделений">
+  <script defer src="{{url_for('static',filename='interface.js')}}"></script>
+</head>
+<body>
+{% from 'ui.html' import icon %}
+{% macro nav_link(endpoint,label,aliases=[], symbol='') %}
+  <a href="{{url_for(endpoint)}}" {% if request.endpoint==endpoint or request.endpoint in aliases %}aria-current="page"{% endif %}>{% if symbol %}{{icon(symbol)}}{% endif %}{{label}}</a>
+{% endmacro %}
+{% if current_user %}
+<a class="skip-link" href="#main">К содержимому</a>
+<aside class="sidebar">
+  <a class="brand" href="{{url_for('dispatcher_page')}}"><img class="brand-symbol" src="{{url_for('static',filename='icon.svg')}}" alt="" width="43" height="43"><span>ЭнергоПочта</span></a>
+  <details class="navigation" open>
+    <summary>Разделы</summary>
+    <div class="sidebar-inner">
+    <nav aria-label="Основные разделы">
+      {{nav_link('dispatcher_page','Диспетчер',['decision_plan','notifications_page'],'plan')}}
+      {{nav_link('branches_page','Отделения',['branch_detail','branch_new','branch_edit','readings_page','meter_photos_page'],'branch')}}
+      {{nav_link('analytics','Аналитика',['dashboard','insights','assistant_page'],'chart')}}
+      {{nav_link('works_page','Эксплуатация',['impact_page','scenarios_page'],'work')}}
+    </nav>
+    <div class="navigation-secondary">
+      {% if current_user['role'] in ['admin','regional_manager'] %}
+      <details class="settings-menu" {% if request.endpoint in ['tariffs_page','directories','users_page'] %}open{% endif %}>
+        <summary>{{icon('settings')}} Настройки</summary>
+        {{nav_link('tariffs_page','Тарифы')}}
+        {{nav_link('directories','Справочники')}}
+        {% if current_user['role']=='admin' %}{{nav_link('users_page','Пользователи и API')}}{% endif %}
+      </details>
+      {% endif %}
+    </div>
+    <a class="sidebar-assistant" href="{{url_for('assistant_page')}}" {% if request.endpoint=='assistant_page' %}aria-current="page"{% endif %}><img src="{{url_for('static',filename='volt.svg')}}" alt="" width="38" height="34"><span>Спросить Вольта</span></a>
+    <div class="side-bottom">
+      <div><b>{{roles[current_user['role']]}}</b><small>{{('ОПС ' ~ current_user['branch_id']) if current_user['branch_id'] else current_user['region'] or 'Вся сеть'}}</small></div>
+      <form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="link-button">Выйти</button></form>
+    </div>
+    </div>
+  </details>
+</aside>
+{% endif %}
+<main id="main" class="main {% if not current_user %}main-login{% endif %}">
+  {% if current_user %}<header class="topbar"><h1>{% block page_title %}Панель управления{% endblock %}</h1>
+    <div class="top-right"><span class="user-chip">{{current_user['username']}}</span></div>
+  </header>{% endif %}
+  {% if current_user and request.endpoint in ['branches_page','branch_detail','branch_new','branch_edit','readings_page','meter_photos_page'] %}
+    <nav class="work-tabs section-links" aria-label="Отделения и учёт">{{nav_link('branches_page','Реестр',['branch_detail','branch_new','branch_edit'])}} {{nav_link('readings_page','Показания')}} {% if request.endpoint in ['readings_page','meter_photos_page'] %}{{nav_link('meter_photos_page','Фото счётчика')}}{% endif %}</nav>
+  {% elif current_user and request.endpoint in ['analytics','dashboard','insights','assistant_page'] %}
+    <nav class="work-tabs section-links" aria-label="Аналитика">{{nav_link('analytics','Потребление')}} {{nav_link('insights','Аномалии')}} {{nav_link('dashboard','Обзор сети')}} {{nav_link('assistant_page','Помощник')}}</nav>
+  {% elif current_user and request.endpoint in ['works_page','impact_page','scenarios_page'] %}
+    <nav class="work-tabs section-links" aria-label="Эксплуатация">{{nav_link('works_page','Календарь')}} {{nav_link('impact_page','Мероприятия и результаты')}} {{nav_link('scenarios_page','Расчёт окупаемости')}}</nav>
+  {% endif %}
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% if messages %}<div class="flashes">{% for category,message in messages %}<div class="flash {{category}}" role="{{'alert' if category=='error' else 'status'}}">{{message}}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

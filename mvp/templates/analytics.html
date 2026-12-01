@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block page_title %}Аналитика потребления{% endblock %}
+{% block content %}
+{% if analytics_error %}<div class="notice error">{{ analytics_error }}</div>{% endif %}
+<div class="panel">
+  <h2>Параметры анализа</h2>
+  <form class="analytics-controls" data-wait="Обновляем аналитику…">
+    <div class="scope-fields">
+    <label>Регион<select name="region"><option value="">Все регионы</option>{% for region in regions %}<option {% if network.region==region %}selected{% endif %}>{{region}}</option>{% endfor %}</select></label>
+    <label>Тип отделения<select name="type"><option value="">Все типы</option>{% for kind in types %}<option {% if network.type==kind %}selected{% endif %}>{{kind}}</option>{% endfor %}</select></label>
+    <label>Ресурс<select name="resource">{% for k,v in historical_resources.items() %}<option value="{{k}}" {% if resource==k %}selected{% endif %}>{{v[0]}}{{ " (архив)" if k not in resource_names else "" }}</option>{% endfor %}</select></label>
+    <details class="branch-picker">
+      <summary>Отделения для сравнения <span data-selection-count>{{selected_branch_ids|length}} из 5</span></summary>
+      <div class="branch-popover">
+      <label data-branch-search hidden>Найти отделение<input type="search" placeholder="Название или номер"></label>
+      <div class="branch-choices">
+        {% for b in branches %}<label class="check"><input type="checkbox" name="branch_ids" value="{{b.branch_id}}" {% if b.branch_id in selected_branch_ids %}checked{% endif %}>{{b.branch_name}} · {{b.branch_id}}</label>{% else %}<p>В этом фильтре нет отделений.</p>{% endfor %}
+      </div>
+      </div>
+    </details>
+    </div>
+    <div class="analytics-periods">
+    <fieldset class="period-fields"><legend>Основной период</legend>
+      <label>Начало<input type="date" name="from" value="{{filters.from}}"></label>
+      <label>Конец<input type="date" name="to" value="{{filters.to}}"></label>
+    </fieldset>
+    <fieldset class="period-fields"><legend>Период сравнения</legend>
+      <label>Начало<input type="date" name="compare_from" value="{{filters.compare_from}}"></label>
+      <label>Конец<input type="date" name="compare_to" value="{{filters.compare_to}}"></label>
+    </fieldset>
+    </div>
+    <div class="analytics-submit">
+      <label>Динамика по <select name="grouping">{% for code, label in [('month','месяцам'),('quarter','кварталам'),('year','годам')] %}<option value="{{code}}" {% if grouping==code %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+      <button class="btn primary">Показать</button>
+    </div>
+
+  </form>
+  <p class="muted">Для сравнения укажите начало и конец обоих периодов по границам календарных месяцев. Сравнение включает отделения с показаниями за каждый месяц обоих периодов. Сводка основного периода показывает все записи в выбранных датах.</p>
+</div>
+{% if comparison %}
+<div class="panel">
+  <div class="panel-head"><div><h2>Сравнение периодов</h2><p class="muted">Основной период: {{filters.from}} — {{filters.to}} · период сравнения: {{filters.compare_from}} — {{filters.compare_to}}</p></div><span class="tag">Среднее за месяц</span></div>
+  <section class="grid four">
+    <div class="kpi"><span>Потребление · основной</span><strong>{{'{:,.1f}'.format(comparison.current_monthly_consumption)}}</strong><small>{{historical_resources[resource][1]}}/мес.</small></div>
+    <div class="kpi"><span>Потребление · сравнение</span><strong>{{'{:,.1f}'.format(comparison.compare_monthly_consumption)}}</strong><small>{% if comparison.consumption_change_pct is not none %}{{'%+.1f'|format(comparison.consumption_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
+    <div class="kpi"><span>Расходы · основной</span><strong>{{'{:,.0f}'.format(comparison.current_monthly_cost)}} ₽</strong><small>в среднем за месяц</small></div>
+    <div class="kpi"><span>Расходы · сравнение</span><strong>{{'{:,.0f}'.format(comparison.compare_monthly_cost)}} ₽</strong><small>{% if comparison.cost_change_pct is not none %}{{'%+.1f'|format(comparison.cost_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
+  </section>
+  <p class="muted">Сопоставимых отделений: {{comparison.branches}}. Отделений с неполными данными среди выбранных или имеющих показания: {{comparison.excluded}}. Денежная динамика зависит и от изменения тарифов.</p>
+</div>
+{% endif %}
+{% if branch_comparison %}
+<div class="panel table-panel"><h2>Сравнение выбранных отделений</h2><p class="muted">Основной период · средние месячные итоги по доступным данным.</p><div class="table-wrap"><table><thead><tr><th>Отделение</th><th>Месяцев с данными</th><th>Потребление / месяц</th><th>Расходы / месяц</th><th>Среднее на м²</th><th>На посетителя</th></tr></thead><tbody>{% for x in branch_comparison %}<tr><td>{{x.branch_name}}<small>{{x.region}}</small></td><td>{{x.months}}</td><td>{{'{:,.2f}'.format(x.avg_monthly_consumption)}} {{historical_resources[resource][1]}}</td><td>{{'{:,.2f}'.format(x.avg_monthly_cost)}} ₽</td><td>{{'{:.3f}'.format(x.per_m2)}}</td><td>{{'{:.4f}'.format(x.per_visitor) if x.per_visitor is not none else '—'}}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% if stats %}
+<section class="grid four">
+  <div class="kpi"><span>Потребление</span><strong><span title="{{stats.consumption|ru_number(3,false,true)}}">{{stats.consumption|ru_number(1,true,true)}}</span></strong><small>{{historical_resources[resource][1]}}</small></div>
+  <div class="kpi"><span>Стоимость</span><strong><span title="{{stats.cost|ru_number(2)}} ₽">{{stats.cost|ru_number(0,true)}} ₽</span></strong><small>за основной период</small></div>
+  <div class="kpi"><span>Среднее на м²</span><strong>{{stats.per_m2|ru_number(3,false,true)}}</strong><small>{{historical_resources[resource][1]}} / м²</small></div>
+  <div class="kpi"><span>На посетителя</span><strong>{{stats.per_visitor|ru_number(4,false,true)}}</strong><small>{% if stats.per_visitor is not none %}По сопоставимым данным посещаемости{% else %}Нет данных о посещаемости{% endif %}</small></div>
+</section>
+<section class="panel trend-panel" aria-labelledby="trend-title">
+  {% set unit = historical_resources[resource][1] %}
+  <div class="panel-head"><div><h2 id="trend-title">Динамика потребления</h2><p>{{unit}} · {{'месяцы' if grouping=='month' else 'кварталы' if grouping=='quarter' else 'годы'}}</p></div></div>
+  <div class="trend-plot">
+    <div class="trend-axis" aria-hidden="true"><span>{{trend_max|ru_number(1,true,true)}}</span><span>0</span></div>
+    <ol class="trend-bars" aria-label="Наблюдавшееся потребление по периодам">
+      {% for point in trend %}<li title="{{point.label}} · {{point.consumption|ru_number(3,false,true)}} {{unit}} · месяцев с данными {{point.months}}">
+        <div class="trend-column" aria-hidden="true"><span style="height:{{(100*point.consumption/trend_max if trend_max else 0)|round(3)}}%" class="{{'partial' if point.months<trend_months else ''}}"></span></div>
+        <span>{{point.label}}</span>
+      </li>{% endfor %}
+    </ol>
+  </div>
+  {% if grouping!='month' %}<p class="muted">Штриховка показывает периоды с данными за часть месяцев. Суммы рассчитаны по доступным показаниям.</p>{% endif %}
+  <details class="dispatch-method lab-detail"><summary>Значения по периодам</summary>
+    <div class="table-wrap"><table><thead><tr><th>Период</th><th>Расход, {{unit}}</th><th>Стоимость, ₽</th><th>Месяцы с данными</th></tr></thead>
+    <tbody>{% for point in trend %}<tr><th scope="row">{{point.label}}</th><td>{{point.consumption|ru_number(3,false,true)}}</td><td>{{point.cost|ru_number(2,false,true)}}</td><td>{{point.months}} / {{trend_months}}</td></tr>{% endfor %}</tbody></table></div>
+    <p>Показания учитываются за отчётные интервалы. Дневную и недельную динамику из них построить нельзя.</p>
+  </details>
+</section>
+<div class="panel table-panel" id="branch-rank"><h2>Удельное потребление отделений</h2><nav class="work-tabs" aria-label="Рейтинг отделений">{% for code, label in [('high','Наибольшее'),('low','Наименьшее')] %}<a href="{{rank_urls[code]}}" {% if ranking==code %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}</nav><div class="table-wrap"><table><tr><th>Отделение</th><th>Регион</th><th>Среднее на м²</th><th>Стоимость</th></tr>{% for x in leaders %}<tr><td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{x.region}}</td><td><b>{{'{:.3f}'.format(x.per_m2)}}</b></td><td>{{'{:,.0f}'.format(x.cost)}} ₽</td></tr>{% endfor %}</table></div></div>
+{% else %}<p class="notice">За выбранный период нет данных.</p>{% endif %}
+{% endblock %}

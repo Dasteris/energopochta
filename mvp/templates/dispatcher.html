@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Диспетчер · ЭнергоПочта{% endblock %}
+{% block page_title %}Диспетчер{% endblock %}
+{% from 'dispatcher_fields.html' import work_fields, confirm_review %}
+{% from 'ui.html' import icon %}
+{% macro money(value) %}{{value|money}}{% endmacro %}
+{% macro number(value) %}{{value|ru_number(2, false, true)}}{% endmacro %}
+{% macro hidden_scenario() %}
+  {% for key in params.locks %}<input type="hidden" name="lock" value="{{key}}">{% endfor %}
+  {% for key in params.excluded %}<input type="hidden" name="exclude" value="{{key}}">{% endfor %}
+  {% if reference_token %}<input type="hidden" name="ref" value="{{reference_token}}">{% endif %}
+  {% for adjustment in query.adjust %}<input type="hidden" name="adjust" value="{{adjustment}}">{% endfor %}
+{% endmacro %}
+{% macro keep_filters() %}
+  <input type="hidden" name="region" value="{{params.region}}">
+  <input type="hidden" name="budget" value="{{params.budget / 100}}">
+  <input type="hidden" name="horizon" value="{{params.horizon}}">
+  <input type="hidden" name="risk" value="{{params.risk}}">
+  {{hidden_scenario()}}
+{% endmacro %}
+{% macro profile(c) %}
+  {% set unit = historical_resources.get(c.resource, (c.resource, 'ед.'))[1] %}
+  <p>{{c.reason}}</p>
+  <p>Последние наблюдения ({{unit}}), от раннего к позднему:
+    {% for item in c.recent %}{% if item %}{{number(item.consumption)}}{% else %}нет данных{% endif %}{{' · ' if not loop.last else ''}}{% endfor %}.
+    {% if c.growth is defined %}Изменение к прошлому году {{'%+.1f'|format((c.growth - 1) * 100)}}%.{% endif %}
+    {% if c.peer_growth is not none %}Медиана аналогов {{'%+.1f'|format((c.peer_growth - 1) * 100)}}% ({{c.peer_count}} ОПС).{% endif %}
+  </p>
+  {% if c.path %}
+  <div class="table-wrap dispatch-profile"><table>
+    <thead><tr><th>Месяц</th><th>Ориентир, {{unit}}</th><th>Без действий</th><th>Сценарный диапазон</th>{% if c.gross is defined %}<th>С мерой, ₽</th>{% endif %}</tr></thead>
+    <tbody>{% for point in c.path %}<tr><th scope="row">{{point.month}}</th><td>{{number(point.normal)}}</td><td>{{number(point.forecast)}}</td>
+      <td>{% if point.low is not none %}{{number(point.low)}}–{{number(point.high)}}{% else %}не рассчитан{% endif %}</td>
+      {% if c.gross is defined %}<td>{{money(point.idle + point.spending - point.saving)}}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted">{% if c.kind == 'overuse' and c.calibration_n >= 30 %}От {{c.calibration_n}} прошлых ошибок на горизонт. Номинальный уровень общего пула 80%. На синтетических эпизодах постепенного перерасхода покрытие составило 12–63%.{% endif %}
+    {% if c.gross is defined %}Эффект начинается с первого полного месяца после работы {{c.planned_date}}.{% endif %}</p>
+  {% endif %}
+{% endmacro %}
+{% block content %}
+<div class="dispatch">
+  <div class="dispatch-intro">
+    <div><h2>План вложений в энергосбережение</h2><p>{{params.region or 'Вся доступная сеть'}} · {{plan.scope_count}} ОПС{% if plan.period %} · данные по {{plan.period}}{% endif %}</p></div>
+    <a class="icon-link" href="{{url_for('notifications_page')}}">{{icon('bell')}} Напоминания</a>
+  </div>
+  <form method="get" class="dispatch-filters" aria-label="Параметры плана" data-plan-filters data-wait="Подбираем меры…">
+    {{hidden_scenario()}}
+    <label>Регион <select name="region"><option value="">Вся сеть</option>{% for region in regions %}<option {% if params.region==region %}selected{% endif %}>{{region}}</option>{% endfor %}</select></label>
+    <label>Бюджет на меры, ₽ <input type="text" inputmode="decimal" name="budget" maxlength="24" required value="{{'%g'|format(params.budget / 100) if params.budget < 10000000 and params.budget % 100 == 0 else '%.2f'|format(params.budget / 100)}}"></label>
+    <label>Горизонт, мес. <select name="horizon">{% for h in (1, 2, 3) %}<option value="{{h}}" {% if params.horizon==h %}selected{% endif %}>{{h}}</option>{% endfor %}</select></label>
+    <label>Осторожность, % <input type="number" name="risk" min="0" max="100" step="1" required value="{{params.risk}}"></label>
+    <button class="btn primary">Пересчитать план</button>
+  </form>
+  <p class="dispatch-notice pending-notice" role="status" data-pending-plan hidden>Параметры изменились. Нажмите «Пересчитать план», чтобы обновить результаты.</p>
+  <p class="dispatch-hint">Задайте бюджет на улучшения и срок, за который хотите оценить эффект. Осторожность 0% опирается на центральный сценарий, 100% — на нижний.</p>
+  <details class="dispatch-method risk-detail" {% if params.risk==100 %}open{% endif %}><summary>Как получена нижняя оценка</summary><p>Границы расхода рассчитаны по прошлым ошибкам прогноза. Номинальный уровень общего пула 80%. На синтетических эпизодах постепенного перерасхода покрытие составило 12–63%. Осторожность задаёт вес нижнего сценария при выборе мер.</p></details>
+  {% if not plan.chosen %}
+    <section class="dispatch-notice dispatch-empty" aria-labelledby="empty-plan-title">
+      <h2 id="empty-plan-title">{{'Мероприятия не выбраны' if plan.projected else 'План пока не рассчитан'}}</h2>
+      <p>{{plan.empty_reason}} {% if plan.projected %}Базовый прогноз затрат доступен ниже.{% endif %}</p>
+      <div class="exclusion-list">
+        {% for key, label in [('scheduled','Уже назначена работа'),('history','Не хватает данных'),('tariff','Нет тарифа'),('catalog','Нет сметы для ресурса'),('budget','Смета выше бюджета'),('timing','Эффект за горизонтом'),('return','Смета не покрывается'),('risk','Недостаточный эффект с учётом риска')] %}
+          {% if plan.exclusions[key] %}<span>{{label}} <b>{{plan.exclusions[key]}}</b></span>{% endif %}
+        {% endfor %}
+      </div>
+      {% if plan.exclusions.budget and (plan.exclusions['return'] or plan.exclusions.risk or plan.exclusions.timing) %}<small>Одна мера может учитываться в нескольких причинах.</small>{% endif %}
+      {% if plan.alternative %}<a href="{{url_for('dispatcher_page', **dict(query, risk=0))}}">Посмотреть вариант при 0% · мероприятий {{plan.alternative.count}} · чистый эффект {{money(plan.alternative.net)}}</a>{% endif %}
+    </section>
+  {% endif %}
+  {% if plan.projected %}
+  <section class="dispatch-projection effect-board" aria-labelledby="effect-title">
+    {% if plan.chosen %}
+    <div class="effect-layout">
+      <div>
+        <h2 id="effect-title">Чистый эффект плана</h2>
+        <strong class="effect-total {{'positive-text' if current_metrics.net>0 else 'negative-text' if current_metrics.net<0 else ''}}" title="{{current_metrics.net|money}}">{{current_metrics.net|money(true)}}</strong>
+        <p>Нижний {{current_metrics.low|money(true)}} · верхний {{current_metrics.high|money(true)}}</p>
+        <dl class="effect-facts">
+          <div><dt>Прогнозная экономия</dt><dd title="{{plan.gross|money}}">{{plan.gross|money(true)}}</dd></div>
+          <div><dt>Смета портфеля</dt><dd title="{{plan.spent|money}}">{{plan.spent|money(true)}}</dd></div>
+          <div><dt>Остаток бюджета</dt><dd title="{{plan.remaining|money}}">{{plan.remaining|money(true)}}</dd></div>
+          <div><dt>Работы в плане</dt><dd>{{plan.chosen|length}}</dd></div>
+        </dl>
+      </div>
+      <div class="effect-timeline">
+        <h3>От вложения к окупаемости</h3>
+        <p>{{'Окупаемость к ' ~ plan.payback if plan.payback else 'План не окупается за выбранный период'}}</p>
+        <ul class="effect-points" aria-label="Чистый эффект с начала плана">
+          {% for point in effect_points %}
+          <li title="{{point.net|money}}"><span>{{point.month}}</span><span class="effect-bar" aria-hidden="true"><i class="{{'gain' if point.net>=0 else 'loss'}}" style="--extent:{{point.size|round(3)}}%"></i></span><b>{{point.net|money(true)}}</b></li>
+          {% endfor %}
+        </ul>
+        <small>Чистый эффект с начала плана, ₽. Ноль в центре шкалы.</small>
+      </div>
+    </div>
+    {% else %}
+    <h2 id="effect-title">Базовый прогноз затрат</h2>
+    <p>К {{plan.curve[-1].month}} <strong title="{{plan.curve[-1].idle|money}}">{{plan.curve[-1].idle|money(true)}}</strong> без новых мер.</p>
+    {% endif %}
+    <details class="dispatch-method lab-detail">
+      <summary>Накопленные затраты и методика</summary>
+      <p>Прогноз для {{plan.covered_objects}} из {{plan.scope_count}} ОПС · рядов ресурсов {{plan.projected}}.</p>
+      <div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Без новых мер</th>{% if plan.chosen %}<th>С планом</th><th>Неблагоприятный</th><th>Благоприятный</th>{% endif %}</tr></thead>
+      <tbody>{% for point in plan.curve %}<tr><th scope="row">{{point.month}}</th><td>{{point.idle|money}}</td>{% if plan.chosen %}<td>{{point.central|money}}</td><td>{{point.adverse|money}}</td><td>{{point.favorable|money}}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+      <p>Ориентир берётся из того же месяца прошлого года с поправкой на площадь. При устойчивом перерасходе прогноз учитывает динамику последних трёх месяцев. Тариф берётся на начало месяца. Инвестиции учтены в затратах с планом.</p>
+      <p>Чистый эффект равен экономии за вычетом сметы. Вариант отбирается по взвешенной центральной и нижней оценке. При тех же ограничениях простой отбор по отдаче на рубль даёт {{plan.greedy_value|money}}. Разница с выбранным планом {{(plan.value-plan.greedy_value)|money}}.</p>
+    </details>
+  </section>
+  {% endif %}
+
+  {% include 'dispatcher_lab.html' %}
+
+  <section class="dispatch-actions" id="decisions" aria-labelledby="actions-title">
+    <div class="dispatch-heading"><div><h2 id="actions-title">Решения по отделениям</h2>{% if plan.chosen %}<p>{{'Оптимальный портфель' if plan.status=='optimal' else 'Допустимый портфель. Оптимальность не подтверждена.'}}{% if plan.exclusions.outside %} · {{plan.exclusions.outside}} выгодных мер вне портфеля{% endif %}</p>{% endif %}</div>
+      {% if confirmation %}<a class="btn primary" href="#confirm-plan" data-plan-accept>Принять план</a>{% endif %}</div>
+    <nav class="work-tabs" aria-label="Решения">
+      {% for name,label,count in [('actions','Мероприятия',plan.options|length),('checks','Проверки данных',plan.diagnostics|length),('profiles','Остальные профили',plan.other|length)] %}
+      <a href="{{url_for('dispatcher_page', panel=name, _anchor='decisions', **query)}}" {% if panel==name %}aria-current="page"{% endif %}>{{label}} <span>{{count}}</span></a>
+      {% endfor %}
+    </nav>
+    {% if edit %}
+    <form method="get" class="dispatch-editor" id="edit-action">
+      {{keep_filters()}}<input type="hidden" name="edit" value="{{edit.key}}">
+      <h3>Смета и эффект · {{edit.branch_name}}</h3>
+      <p>{{edit.title}}. {{edit.source}}</p>
+      <div class="dispatch-filters">
+        <label>Смета, ₽ <input type="number" min="0" max="100000000" step="0.01" name="cost" value="{{edit.investment / 100}}" required></label>
+        <label>До работы, мес. <input type="number" min="0" max="2" step="1" name="lead" value="{{edit.lead}}" required></label>
+        {% for key, label in [('low','Нижняя доля, %'),('mid','Средняя доля, %'),('high','Верхняя доля, %')] %}
+        <label>{{label}} <input type="number" min="0" max="100" step="any" name="{{key}}" value="{{(edit.shares[loop.index0]*100)|round(8)}}" required></label>{% endfor %}
+        <button class="btn primary">Применить смету</button>
+      </div>
+    </form>
+    {% endif %}
+    {% if diagnostic %}
+    <form class="dispatch-editor" method="post" action="{{url_for('accept_decision_plan')}}">
+      <h3>Назначить проверку · {{diagnostic.branch_name}}</h3>
+      <p>{{diagnostic.reason}} Смета {{money(diagnostic.investment)}}. Подтверждается отдельно от бюджета портфеля.</p>
+      <input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="token" value="{{check_token}}">
+      {{confirm_review(check_review)}}{{work_fields(custom)}}<button class="btn primary">Создать задачу сверки</button>
+    </form>
+    {% endif %}
+
+    {% set selected = plan.chosen|map(attribute='key')|list %}
+    {% for c in candidates %}
+    <article class="dispatch-row">
+      <div class="dispatch-row-title"><a href="{{url_for('branch_detail',branch_id=c.branch_id)}}">{{c.branch_name}}</a><small>{{historical_resources.get(c.resource, (c.resource, ''))[0]}}</small></div>
+      <div><b>{{c.title|default('Профиль потребления')}}</b><small>{{c.decision}}</small></div>
+      <div class="dispatch-row-money">{% if c.investment is defined %}<b>{{money(c.investment)}}</b><small>{% if c.gross is defined %}Экономия {{money(c.gross)}}{% else %}Смета проверки{% endif %}</small>{% endif %}</div>
+      <div class="dispatch-row-status">
+        {% if panel=='actions' %}<span class="decision-state {{'selected' if c.key in selected else ''}}">{{'В плане' if c.key in selected else 'Отложено'}}</span>
+        <a href="{{url_for('dispatcher_page', candidate=c.key, _anchor='edit-action', page=page, **query)}}">Изменить смету</a>
+        <div class="row-constraints">
+          {% if c.key in params.locks %}<a href="{{url_for('dispatcher_page',page=page,_anchor='decisions',**dict(query,lock=params.locks|reject('equalto',c.key)|list))}}" data-plan-accept>Открепить</a>
+          {% elif params.locks|length<30 and not c.work_after_horizon %}<a href="{{url_for('dispatcher_page',page=page,_anchor='decisions',**dict(query,lock=params.locks+[c.key],exclude=params.excluded|reject('equalto',c.key)|list))}}" data-plan-accept>Закрепить</a>{% endif %}
+          {% if c.key in params.excluded %}<a href="{{url_for('dispatcher_page',page=page,_anchor='decisions',**dict(query,exclude=params.excluded|reject('equalto',c.key)|list))}}" data-plan-accept>Вернуть</a>
+          {% elif params.excluded|length<30 %}<a href="{{url_for('dispatcher_page',page=page,_anchor='decisions',**dict(query,lock=params.locks|reject('equalto',c.key)|list,exclude=params.excluded+[c.key]))}}" data-plan-accept>Исключить</a>{% endif %}
+        </div>
+        {% elif panel=='checks' %}<a href="{{url_for('dispatcher_page', panel='checks', check=c.key, page=page, _anchor='decisions', **query)}}">Назначить проверку</a>{% endif %}
+      </div>
+      <details class="dispatch-method"><summary>Обоснование</summary>
+        {{profile(c)}}
+        {% if c.gross is defined %}<p>{{c.source}} Доли {{'%g'|format(c.shares[0] * 100)}}% / {{'%g'|format(c.shares[1] * 100)}}% / {{'%g'|format(c.shares[2] * 100)}}%. Нижняя оценка экономии {{money(c.low)}}.</p>{% endif %}
+      </details>
+    </article>
+    {% else %}<p class="dispatch-notice">{% if panel=='checks' %}Нет открытых проверок данных.{% elif panel=='profiles' %}Нет других доступных профилей.{% else %}Расчёт не предложил мероприятий для этой области и периода.{% endif %}</p>{% endfor %}
+
+    {% if pages > 1 %}<div class="pagination">
+      {% if page > 1 %}<a class="btn" href="{{url_for('dispatcher_page', page=page-1, panel=panel, _anchor='decisions', **query)}}">Назад</a>{% endif %}
+      <span>{{page}} из {{pages}}</span>
+      {% if page < pages %}<a class="btn" href="{{url_for('dispatcher_page', page=page+1, panel=panel, _anchor='decisions', **query)}}">Далее</a>{% endif %}
+    </div>{% endif %}
+
+    {% if confirmation %}<form class="dispatch-confirm" method="post" action="{{url_for('accept_decision_plan')}}" id="confirm-plan">
+      <div><h3>Подтверждение плана</h3><p>Будет создано работ: {{plan.chosen|length}}. Смета {{money(plan.spent)}}.</p></div>
+      <input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="token" value="{{confirmation}}">
+      {% if locked_loss %}<label class="check"><input type="checkbox" name="confirmed_locked_loss" value="yes" required> Подтверждаю закреплённые меры с неположительным эффектом при выбранной осторожности ({{locked_loss}}).</label>{% endif %}
+      {{confirm_review(plan_review)}}{{work_fields(custom)}}<button class="btn primary" data-plan-accept>{{icon('check')}} Подтвердить и создать работы</button>
+    </form>{% endif %}
+  </section>
+  {% if recent %}<section class="dispatch-history"><h2>Сохранённые планы</h2>
+    {% for saved in recent %}<a href="{{url_for('decision_plan', plan_id=saved.id)}}">№{{saved.id}} · {{saved.created_at[:10]}}</a>{% endfor %}</section>{% endif %}
+</div>
+{% endblock %}

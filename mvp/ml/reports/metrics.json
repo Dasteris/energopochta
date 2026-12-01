@@ -1,0 +1,280 @@
+{
+  "data_quality": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "branches": 500,
+    "readings": 48000,
+    "resources": [
+      "electricity",
+      "gas",
+      "heat",
+      "water"
+    ],
+    "date_min": "2025-01-01",
+    "date_max": "2026-12-01",
+    "anomaly_rate": 0.06047916666666667
+  },
+  "anomaly_detection": {
+    "selected_model": "extra_trees_leaf1",
+    "test_recall_by_synthetic_type": {
+      "gradual_overuse": {
+        "count": 240,
+        "recall": 0.6791666666666667
+      },
+      "meter_error": {
+        "count": 23,
+        "recall": 1.0
+      },
+      "off_hours": {
+        "count": 117,
+        "recall": 1.0
+      },
+      "sudden_spike": {
+        "count": 95,
+        "recall": 0.9052631578947369
+      }
+    },
+    "selected_threshold": 0.4620932140193852,
+    "validation": {
+      "extra_trees": {
+        "threshold": 0.6258120350514967,
+        "validation_f1": 0.8755868544600939
+      },
+      "extra_trees_leaf1": {
+        "threshold": 0.4620932140193852,
+        "validation_f1": 0.8805460750853242
+      },
+      "random_forest": {
+        "threshold": 0.4531433983470797,
+        "validation_f1": 0.8668941979522184
+      },
+      "hist_gradient_boosting": {
+        "threshold": 0.579170979349478,
+        "validation_f1": 0.8623435722411832
+      },
+      "isolation_forest": {
+        "threshold": 0.029522423536267627,
+        "validation_f1": 0.3758020164986251
+      }
+    },
+    "test": {
+      "extra_trees": {
+        "threshold": 0.6258120350514967,
+        "precision": 0.9721518987341772,
+        "recall": 0.8084210526315789,
+        "f1": 0.8827586206896552,
+        "confusion_matrix": [
+          [
+            7514,
+            11
+          ],
+          [
+            91,
+            384
+          ]
+        ],
+        "positive_rate_predicted": 0.049375,
+        "pr_auc": 0.9316825325341018,
+        "roc_auc": 0.9843281692603603
+      },
+      "extra_trees_leaf1": {
+        "threshold": 0.4620932140193852,
+        "precision": 0.9676616915422885,
+        "recall": 0.8189473684210526,
+        "f1": 0.887115165336374,
+        "confusion_matrix": [
+          [
+            7512,
+            13
+          ],
+          [
+            86,
+            389
+          ]
+        ],
+        "positive_rate_predicted": 0.05025,
+        "pr_auc": 0.9305946733185143,
+        "roc_auc": 0.985022276621787
+      },
+      "random_forest": {
+        "threshold": 0.4531433983470797,
+        "precision": 0.9299065420560748,
+        "recall": 0.8378947368421052,
+        "f1": 0.8815060908084164,
+        "confusion_matrix": [
+          [
+            7495,
+            30
+          ],
+          [
+            77,
+            398
+          ]
+        ],
+        "positive_rate_predicted": 0.0535,
+        "pr_auc": 0.928199183130431,
+        "roc_auc": 0.9819312467214547
+      },
+      "hist_gradient_boosting": {
+        "threshold": 0.579170979349478,
+        "precision": 0.9533169533169533,
+        "recall": 0.8168421052631579,
+        "f1": 0.8798185941043084,
+        "confusion_matrix": [
+          [
+            7506,
+            19
+          ],
+          [
+            87,
+            388
+          ]
+        ],
+        "positive_rate_predicted": 0.050875,
+        "pr_auc": 0.9340970725880833,
+        "roc_auc": 0.9850675992306348
+      },
+      "isolation_forest": {
+        "threshold": 0.029522423536267627,
+        "precision": 0.29533678756476683,
+        "recall": 0.6,
+        "f1": 0.3958333333333333,
+        "confusion_matrix": [
+          [
+            6845,
+            680
+          ],
+          [
+            190,
+            285
+          ]
+        ],
+        "positive_rate_predicted": 0.120625,
+        "pr_auc": 0.3943912807545766,
+        "roc_auc": 0.8536630879524393
+      },
+      "rules_baseline": {
+        "threshold": 0.5,
+        "precision": 0.12207987942727958,
+        "recall": 0.6821052631578948,
+        "f1": 0.20709491850431447,
+        "confusion_matrix": [
+          [
+            5195,
+            2330
+          ],
+          [
+            151,
+            324
+          ]
+        ],
+        "positive_rate_predicted": 0.33175,
+        "pr_auc": 0.1163761996662234,
+        "roc_auc": 0.7496278370344465
+      }
+    },
+    "split": {
+      "train_start": "2025-01-01",
+      "train_end": "2026-04-01",
+      "validation_start": "2026-05-01",
+      "validation_end": "2026-08-01",
+      "test_start": "2026-09-01",
+      "test_end": "2026-12-01"
+    },
+    "test_rows": 8000,
+    "test_anomaly_rate": 0.059375,
+    "features": [
+      "consumption_per_m2",
+      "consumption_per_visitor",
+      "night_share",
+      "temperature_c",
+      "month_sin",
+      "month_cos",
+      "peer_ratio_m2",
+      "peer_ratio_visitor",
+      "history_ratio",
+      "history_ratio_12",
+      "month_change_ratio",
+      "history_robust_z",
+      "log_consumption_per_m2",
+      "area_m2",
+      "visitors"
+    ],
+    "note": "Тестовый период не использовался для обучения или выбора порога. Оценка относится только к синтетическим сценариям, не к реальным ОПС."
+  },
+  "forecasting": {
+    "selected_model": "random_forest",
+    "validation": {
+      "random_forest": {
+        "mean_normalized_mae": 0.2898056970851376
+      },
+      "hist_gradient_boosting": {
+        "mean_normalized_mae": 2.1730278706917274
+      }
+    },
+    "per_resource": {
+      "electricity": {
+        "model_mae": 294.00454797552544,
+        "baseline_mae": 394.371916,
+        "model_rmse": 738.6454642008603,
+        "wape_percent": 8.548569281452096,
+        "smape_percent": 7.975555213160805,
+        "median_actual": 2469.6045,
+        "test_rows": 2500
+      },
+      "gas": {
+        "model_mae": 1.379152649741253,
+        "baseline_mae": 2.1421548,
+        "model_rmse": 3.056539262751406,
+        "wape_percent": 16.701412210784543,
+        "smape_percent": 19.783695401804398,
+        "median_actual": 5.269,
+        "test_rows": 2500
+      },
+      "heat": {
+        "model_mae": 2.1134595747512273,
+        "baseline_mae": 3.1425964,
+        "model_rmse": 4.419790725533746,
+        "wape_percent": 17.139686524920737,
+        "smape_percent": 19.5798179843706,
+        "median_actual": 7.886,
+        "test_rows": 2500
+      },
+      "water": {
+        "model_mae": 6.638498371321819,
+        "baseline_mae": 8.3382916,
+        "model_rmse": 14.087835837761576,
+        "wape_percent": 15.017127948164411,
+        "smape_percent": 15.28534062365965,
+        "median_actual": 29.1805,
+        "test_rows": 2500
+      }
+    },
+    "split": {
+      "train_start": "2025-04-01",
+      "train_end": "2026-03-01",
+      "validation_start": "2026-04-01",
+      "validation_end": "2026-07-01",
+      "test_start": "2026-08-01",
+      "test_end": "2026-12-01"
+    },
+    "test_rows": 10000,
+    "note": "Временное разделение по целевому месяцу. Будущие фактические температура и посещаемость не используются как признаки. Тариф для оценки стоимости в прогнозе предполагается неизменным. Данные синтетические."
+  },
+  "outputs": {
+    "anomaly_scores": "reports/anomaly_scores.csv",
+    "forecast": "reports/forecast.csv",
+    "benchmark": "reports/benchmark.csv",
+    "recommendations": "reports/recommendations.csv"
+  },
+  "dataset": {
+    "branches": 500,
+    "reading_rows": 48000,
+    "maintenance_rows": 2497,
+    "date_min": "2025-01-01",
+    "date_max": "2026-12-01",
+    "synthetic_anomaly_rate": 0.06047916666666667
+  },
+  "disclaimer": "Все показатели рассчитаны на синтетических демонстрационных данных. Они не являются оценкой качества на реальных отделениях Почты России."
+}

@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import icon %}
+{% block page_title %}Тарифы{% endblock %}
+{% block content %}
+{% if history %}
+{% set label, unit = historical_resources.get(history[0].resource, (history[0].resource, 'ед.')) %}
+{% set active = history|selectattr('valid_from','le',today)|first|default(none) %}
+<section class="panel table-panel" id="tariff-history" aria-labelledby="tariff-history-title">
+  <div class="panel-head"><div><h2 id="tariff-history-title">История тарифа</h2><p>{{history[0].region}} · {{label}} · ₽ за {{unit}}</p></div>
+    <a class="btn" href="{{url_for('tariffs_page', region=selected_region, resource=selected_resource)}}">К действующим тарифам</a></div>
+  <div class="table-wrap"><table><thead><tr><th>Дата начала</th><th>Ставка, ₽</th><th>Изменение, ₽</th><th>Состояние</th></tr></thead>
+  <tbody>{% for t in history %}<tr>
+    <th scope="row">{{t.valid_from}}</th><td>{{t.tariff|string|replace('.', ',')}}</td>
+    <td>{% if t.difference is not none %}{{'+' if t.difference>0 else ''}}{{t.difference|ru_number(8, false, true)}}{% else %}—{% endif %}</td>
+    <td>{{'Будущая ставка' if t.valid_from>today else 'Действует' if active and active.id==t.id else 'В истории'}}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  <p class="muted">Изменение рассчитано к предыдущей ставке. Начисления в журнале сохраняют тариф, применённый при вводе.</p>
+</section>
+{% else %}
+<section class="panel table-panel">
+  <div class="panel-head"><h2>Действующие ставки</h2><a class="btn primary" href="{{url_for('tariffs_page', region=selected_region, resource=selected_resource, new=1, _anchor='tariff-form')}}">{{icon('plus')}} Добавить ставку</a></div>
+  <form class="filters" aria-label="Фильтры тарифов">
+    <label>Регион <select name="region"><option value="">Все регионы</option>{% for r in regions %}<option {% if r.region==selected_region %}selected{% endif %}>{{r.region}}</option>{% endfor %}</select></label>
+    <label>Ресурс <select name="resource"><option value="">Все ресурсы</option>{% for code, label in historical_resources.items() %}<option value="{{code}}" {% if code==selected_resource %}selected{% endif %}>{{label[0]}}</option>{% endfor %}</select></label>
+    <button class="btn">Применить</button>
+  </form>
+  {% macro rates_table(items) %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Регион</th><th>Ресурс</th><th>Единица</th><th>Ставка, ₽</th><th>Действует с</th><th>Действия</th></tr></thead>
+    <tbody>{% for t in items %}{% set label, unit = historical_resources.get(t.resource, (t.resource, 'ед.')) %}
+    <tr><td>{{t.region}}</td><td>{{label}}</td><td>{{unit}}</td><td><b>{{t.tariff|string|replace('.', ',')}}</b></td><td>{{t.valid_from}}</td>
+    <td>{% if t.resource in resource_names %}<a href="{{url_for('tariffs_page', region=selected_region, resource=selected_resource, edit=t.id, _anchor='tariff-form')}}">Изменить</a> · {% endif %}<a href="{{url_for('tariffs_page', region=selected_region, resource=selected_resource, history=t.id, _anchor='tariff-history')}}">История</a></td></tr>
+    {% else %}<tr><td colspan="6">Нет ставок по выбранным фильтрам.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endmacro %}
+  {{rates_table(tariffs)}}
+</section>
+{% if editing or request.args.get('new') %}
+<section class="panel" id="tariff-form">
+  <div class="panel-head"><div><h2>{{'Изменить ставку' if editing else 'Добавить ставку'}}</h2>{% if editing %}<p>{{editing.region}} · {{historical_resources[editing.resource][0]}}</p>{% endif %}</div>
+  <a href="{{url_for('tariffs_page', region=selected_region, resource=selected_resource)}}">Закрыть</a></div>
+  <form method="post" class="filters">
+    <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+    {% if editing %}
+      <input type="hidden" name="region" value="{{editing.region}}"><input type="hidden" name="resource" value="{{editing.resource}}">
+    {% else %}
+      <label>Регион<select name="region" required>{% for r in regions %}<option {% if r.region==selected_region %}selected{% endif %}>{{r.region}}</option>{% endfor %}</select></label>
+      <label>Ресурс<select name="resource" required>{% for code, value in resource_names.items() %}<option value="{{code}}" {% if selected_resource==code %}selected{% endif %}>{{value[0]}} · {{value[1]}}</option>{% endfor %}</select></label>
+    {% endif %}
+    <label>Ставка, ₽ за единицу<input type="text" inputmode="decimal" name="tariff" required value="{{editing.tariff if editing else ''}}"></label>
+    <label>Действует с<input type="date" name="valid_from" value="{{[editing.valid_from,today]|max if editing else today}}" required></label>
+    <button class="btn primary">Сохранить ставку</button>
+  </form>
+  <small>Новая дата добавляет запись в историю. Та же дата обновляет ставку на эту дату. Уже записанные начисления сохраняются.</small>
+</section>
+{% endif %}
+{% if upcoming %}<details class="panel"><summary>Будущие ставки · {{upcoming|length}}</summary>{{rates_table(upcoming)}}</details>{% endif %}
+{% endif %}
+{% endblock %}

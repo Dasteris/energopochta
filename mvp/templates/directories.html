@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block page_title %}Справочники и параметры{% endblock %}
+{% block content %}
+<nav class="work-tabs section-links" aria-label="Справочники">{% for code, label in sections.items() %}<a href="{{url_for('directories',tab=code)}}" {% if section==code %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}</nav>
+{% if section!='fields' %}
+  <details class="panel">
+    <summary>Добавить значение · {{sections[section]}}</summary>
+    <form method="post" class="filters">
+      <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+      <input type="hidden" name="category" value="{{section}}">
+      <label>Код / значение<input name="value" required></label>
+      {% if section=='resource' %}
+      <label>Отображаемое название<input name="display_name" placeholder="Например, Пар"></label>
+      <label>Единица измерения<input name="unit" placeholder="Например, т"></label>
+      {% endif %}
+      <button class="btn primary">Добавить / обновить</button>
+    </form>
+    {% if section=='resource' %}<p class="muted">Если ресурс уже используется, для новой единицы создайте отдельный код. Архивные ресурсы доступны в истории.</p>{% endif %}
+  </details>
+{% elif current_user['role']=='admin' %}
+  <details class="panel">
+    <summary>Добавить пользовательское поле</summary>
+    <form method="post" action="{{url_for('add_custom_field')}}" class="filters">
+      <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+      <label>Где появится поле<select name="entity"><option value="branch">В карточке отделения</option><option value="equipment">В карточке оборудования</option><option value="work">В форме и журнале работ</option></select></label>
+      <label>Название поля<input name="name" maxlength="100" required></label>
+      <label>Тип значения<select name="field_type"><option value="text">Текст</option><option value="number">Число</option><option value="date">Дата</option><option value="boolean">Да/нет</option></select></label>
+      <label class="check"><input type="checkbox" name="required"> Обязательное поле</label>
+      <button class="btn primary">Создать поле</button>
+    </form>
+  </details>
+{% endif %}
+{% if section!='fields' %}
+<div class="panel table-panel">
+  <h2>{{sections[section]}}</h2>
+  <div class="table-wrap"><table><thead><tr><th>Категория</th><th>Код / значение</th><th>Название</th><th>Единица</th><th>Статус</th><th>Действие</th></tr></thead><tbody>
+  {% for x in items %}<tr>
+    <td>{{x.category}}</td><td><b>{{x.value}}</b></td>
+    <td>{% if x.category=='resource' %}{{x.display_name or resource_names.get(x.value,(x.value,'ед.'))[0]}}{% else %}{{x.display_name or '—'}}{% endif %}</td>
+    <td>{% if x.category=='resource' %}{{x.unit or resource_names.get(x.value,(x.value,'ед.'))[1]}}{% else %}—{% endif %}</td>
+    <td>{{'Активно' if x.active else 'Отключено'}}</td>
+    <td>
+      {% if current_user['role']=='admin' %}{% if x.category=='resource' %}<form method="post" action="{{url_for('update_dictionary',item_id=x.id)}}" class="inline-form"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input name="display_name" value="{{x.display_name or resource_names.get(x.value,(x.value,'ед.'))[0]}}" aria-label="Название"><input name="unit" value="{{x.unit or resource_names.get(x.value,(x.value,'ед.'))[1]}}" aria-label="Единица"><button class="btn small">Сохранить</button></form>{% endif %}
+      <form method="post" action="{{url_for('toggle_dictionary',item_id=x.id)}}" class="inline-form"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="btn small">{{'Отключить' if x.active else 'Включить'}}</button></form>{% else %}—{% endif %}
+    </td>
+  </tr>{% else %}<tr><td colspan="6">Справочники пусты.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% else %}
+<div class="panel">
+  <h2>Пользовательские поля</h2>
+  {% for f in fields %}
+  <div class="rank-row">
+    <div><b>{{f.name}}</b><small>{{{'branch':'Отделение','equipment':'Оборудование','work':'Эксплуатационная работа'}.get(f.entity,f.entity)}} · {{f.field_type}}</small></div>
+    <span class="tag">{{'В архиве' if not f.active else ('Обязательное' if f.required else 'Необязательное')}}</span>
+  </div>
+  {% if current_user.role=='admin' %}
+  <details><summary>Настроить поле {{f.name}}</summary>
+    <form method="post" action="{{url_for('update_custom_field',field_id=f.id)}}" class="filters">
+      <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+      <label>Название поля<input name="name" required maxlength="100" value="{{f.name}}"></label>
+      <label class="check"><input type="checkbox" name="active" {% if f.active %}checked{% endif %}> Использовать в карточках</label>
+      <button class="btn small">Сохранить</button>
+    </form>
+  </details>
+  {% endif %}
+  {% else %}<p class="muted">Пользовательские поля пока не созданы.</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block page_title %}Диагностика перерасхода{% endblock %}
+{% block content %}
+<section class="panel signal-toolbar">
+  <div class="panel-head">
+    <div><h2>{{branch_title or 'Рекомендации по сети'}}</h2><p>{{recommendation_count}} рекомендаций · {{open_count}} без назначенной меры</p></div>
+    {% if branch_title %}<a href="{{url_for('insights')}}">Вся доступная сеть</a>{% endif %}
+  </div>
+  <form class="filters" aria-label="Фильтры рекомендаций">
+    {% if branch_id %}<input type="hidden" name="branch_id" value="{{branch_id}}">{% endif %}
+    <label>Регион<select name="region"><option value="">Все регионы</option>{% for region in regions %}<option {% if filters.region==region %}selected{% endif %}>{{region}}</option>{% endfor %}</select></label>
+    <label>Тип отделения<select name="type"><option value="">Все типы</option>{% for kind in types %}<option {% if filters.type==kind %}selected{% endif %}>{{kind}}</option>{% endfor %}</select></label>
+    <label>Ресурс<select name="resource"><option value="">Все ресурсы</option>{% for code, value in historical_resources.items() %}<option value="{{code}}" {% if resource==code %}selected{% endif %}>{{value[0]}}</option>{% endfor %}</select></label>
+    <label>Месяц<input type="month" name="month" value="{{period}}"></label>
+    <label>Приоритет<select name="priority"><option value="">Все</option>{% for code, label in [('high','Высокий'),('medium','Средний'),('low','Низкий')] %}<option value="{{code}}" {% if priority==code %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+    <button class="btn primary">Показать</button>
+  </form>
+  <details class="method-note"><summary>Как рассчитан потенциал</summary>
+    <p>Оценка равна превышению над медианой аналогов, умноженному на тариф и сценарную долю 30%. Аналоги совпадают по типу отделения и климатической зоне. Для каждой группы берётся последний закрытый месяц с достаточным покрытием показаниями. Модель обучена на синтетических данных. Сигнал требует проверки на объекте.</p>
+    <p>Высокий приоритет требует сигнала модели, повторяющегося отклонения, расхода на 25% выше аналогов и прогнозного эффекта от 1 500 ₽/мес. Средний — по сигналу модели либо при превышении от 15% и потенциале от 400 ₽/мес. Приоритет задаёт порядок проверок.</p>
+    <p>Ручные показания могут не содержать температуры и ночного расхода. Для расчётов с таким набором признаков точность отдельно ещё не измерялась.</p>
+  </details>
+  {% if ml_status!='Модели ML загружены' %}<p role="status">{{ml_status}}</p>{% endif %}
+</section>
+<section class="signal-grid" aria-label="Рекомендации">
+  {% for x in recommendations %}
+  {% set name,unit=historical_resources.get(x.resource,(x.resource,'')) %}
+  <article class="panel signal-card">
+    <div class="signal-meta"><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{branch_names[x.branch_id]}}</a>
+      <span>{{name}} · {{x.period}}</span><span class="priority {{x.level}}">{{{'high':'Высокий','medium':'Средний','low':'Низкий'}[x.level]}}</span></div>
+    <h2>{{x.diagnosis}}</h2>
+    <p>{{x.check}}</p>
+    <dl class="signal-evidence">
+      <div><dt>Факт</dt><dd>{{x.actual_consumption}} {{unit}}</dd></div>
+      <div><dt>Медиана группы</dt><dd>{{x.peer_consumption}} {{unit}}</dd></div>
+    </dl>
+    <details class="method-note"><summary>Данные для проверки</summary>
+      <p>{{x.explanation}}</p>
+      <p>{{x.peer_count}} отделений в группе. Медиана пересчитана на площадь этого отделения.</p>
+      <p>Тариф {{x.tariff}} ₽/ед. · доля устранимого перерасхода 30%.</p>
+      {% for sample in x.history %}<div>{{sample.month}} · {{sample.consumption if sample.consumption is not none else 'нет показания'}}</div>{% endfor %}
+    </details>
+    <div class="signal-action">
+      <div><small>Потенциал в месяц</small><strong>{{'{:,.0f}'.format(x.estimated_monthly_saving_rub).replace(',',' ')}} ₽</strong></div>
+      {% if x.intervention_id %}
+      <a class="btn" href="{{url_for('impact_page',_anchor='measure-' ~ x.intervention_id)}}">Открыть мероприятие</a>
+      {% elif x.resource in resource_names and current_user.role in ['admin','regional_manager','manager','maintenance'] %}
+      <a class="btn primary" href="{{url_for('impact_page',branch_id=x.branch_id,resource=x.resource,signal_period=x.period)}}">Назначить проверку</a>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}<p class="notice">В выбранной области нет рекомендаций. Проверьте фильтры и наличие показаний за закрытые месяцы.</p>{% endfor %}
+</section>
+{% if pages>1 %}<nav class="signal-pagination" aria-label="Страницы рекомендаций">
+  {% if page>1 %}<a class="btn" href="{{url_for('insights',page=page-1,branch_id=branch_id,resource=resource,region=filters.region,type=filters.type,month=period,priority=priority)}}">Назад</a>{% endif %}
+  <span>Страница {{page}} из {{pages}}</span>
+  {% if page<pages %}<a class="btn" href="{{url_for('insights',page=page+1,branch_id=branch_id,resource=resource,region=filters.region,type=filters.type,month=period,priority=priority)}}">Далее</a>{% endif %}
+</nav>{% endif %}
+<details class="panel supporting-data" id="model-signals" {% if period %}open{% endif %}>
+  <summary>Сигналы модели · {{detected_count}}</summary>
+  {% if detected_count > detected|length %}<small>Показаны {{detected|length}} сигналов с наибольшей оценкой. Уточните фильтры для просмотра остальных.</small>{% endif %}
+  <p>Оценка модели помогает выбрать записи для проверки.</p>
+  {% if detected %}<div class="table-wrap"><table><tr><th>Месяц</th><th>Отделение</th><th>Ресурс</th><th>Оценка</th><th>К истории</th></tr>
+  {% for x in detected %}<tr><td>{{x.date|string|truncate(7,True,'',0)}}</td><td>{{branch_names[x.branch_id]}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{'{:.3f}'.format(x.anomaly_score)}}</td><td>{{'{:.2f}'.format(x.history_ratio or 0)}}×</td></tr>{% endfor %}
+  </table></div>{% else %}<p>Нет сигналов по выбранным фильтрам.</p>{% endif %}
+</details>
+<details class="panel supporting-data" id="forecasts" {% if branch_id and resource %}open{% endif %}>
+  <summary>Прогнозы · {{forecast|length}}</summary>
+  <p>Стоимость рассчитана по последнему известному тарифу.</p>
+  {% if forecast %}<div class="table-wrap"><table><tr><th>Отделение</th><th>Месяц</th><th>Ресурс</th><th>Расход</th><th>Стоимость</th></tr>
+  {% for x in forecast %}<tr><td>{{branch_names[x.branch_id]}}</td><td>{{x.forecast_date|string|truncate(7,True,'',0)}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{'{:,.2f}'.format(x.forecast_consumption)}}</td><td>{{'{:,.0f}'.format(x.forecast_cost_rub)}} ₽</td></tr>{% endfor %}
+  </table></div>{% else %}<p>Прогноз недоступен для выбранных фильтров.</p>{% endif %}
+</details>
+{% endblock %}

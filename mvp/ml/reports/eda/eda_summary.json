@@ -1,0 +1,226 @@
+{
+  "data_quality": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "branches": 500,
+    "readings": 48000,
+    "resources": [
+      "electricity",
+      "gas",
+      "heat",
+      "water"
+    ],
+    "date_min": "2025-01-01",
+    "date_max": "2026-12-01",
+    "anomaly_rate": 0.06047916666666667
+  },
+  "resource_stats": [
+    {
+      "resource": "electricity",
+      "rows": 12000,
+      "mean_consumption": 3433.931092916667,
+      "median_consumption": 2466.0665,
+      "median_per_m2": 7.006620487070048,
+      "anomaly_rate": 0.06075,
+      "mean_cost_rub": 26650.672828333332
+    },
+    {
+      "resource": "gas",
+      "rows": 12000,
+      "mean_consumption": 8.281695083333334,
+      "median_consumption": 5.244,
+      "median_per_m2": 0.016858764411794715,
+      "anomaly_rate": 0.05625,
+      "mean_cost_rub": 83.07373
+    },
+    {
+      "resource": "heat",
+      "rows": 12000,
+      "mean_consumption": 12.475815666666668,
+      "median_consumption": 7.85,
+      "median_per_m2": 0.02524335602745663,
+      "anomaly_rate": 0.062,
+      "mean_cost_rub": 30324.269876666665
+    },
+    {
+      "resource": "water",
+      "rows": 12000,
+      "mean_consumption": 44.11168525,
+      "median_consumption": 29.015,
+      "median_per_m2": 0.08620643028846153,
+      "anomaly_rate": 0.06291666666666666,
+      "mean_cost_rub": 2300.154556666667
+    }
+  ],
+  "anomaly_types": [
+    {
+      "type": "gradual_overuse",
+      "count": 1407
+    },
+    {
+      "type": "off_hours",
+      "count": 685
+    },
+    {
+      "type": "sudden_spike",
+      "count": 662
+    },
+    {
+      "type": "meter_error",
+      "count": 149
+    }
+  ],
+  "branch_type_stats": [
+    {
+      "branch_type": "городское",
+      "branches": 240,
+      "median_area_m2": 332.5,
+      "median_visitors": 1119.5
+    },
+    {
+      "branch_type": "малое",
+      "branches": 105,
+      "median_area_m2": 351.0,
+      "median_visitors": 1084.0
+    },
+    {
+      "branch_type": "сельское",
+      "branches": 111,
+      "median_area_m2": 344.0,
+      "median_visitors": 1236.5
+    },
+    {
+      "branch_type": "сортировочное",
+      "branches": 44,
+      "median_area_m2": 1193.0,
+      "median_visitors": 4547.0
+    }
+  ],
+  "missing_values_readings": {
+    "branch_id": 0,
+    "date": 0,
+    "year": 0,
+    "month": 0,
+    "resource": 0,
+    "consumption": 0,
+    "tariff": 0,
+    "cost_rub": 0,
+    "visitors": 0,
+    "temperature_c": 0,
+    "night_share": 0,
+    "is_synthetic_anomaly": 0,
+    "synthetic_anomaly_type": 0,
+    "area_m2": 0,
+    "region": 0,
+    "branch_type": 0,
+    "climate_zone": 0
+  },
+  "duplicate_readings": 0,
+  "correlation": {
+    "consumption": {
+      "consumption": 1.0,
+      "consumption_per_m2": 0.7541,
+      "consumption_per_visitor": 0.6733,
+      "area_m2": 0.3798,
+      "visitors": 0.3505,
+      "temperature_c": -0.007,
+      "night_share": 0.4355,
+      "tariff": -0.2059,
+      "cost_rub": 0.5425
+    },
+    "consumption_per_m2": {
+      "consumption": 0.7541,
+      "consumption_per_m2": 1.0,
+      "consumption_per_visitor": 0.9242,
+      "area_m2": 0.0819,
+      "visitors": 0.0783,
+      "temperature_c": -0.0226,
+      "night_share": 0.6881,
+      "tariff": -0.3227,
+      "cost_rub": 0.3358
+    },
+    "consumption_per_visitor": {
+      "consumption": 0.6733,
+      "consumption_per_m2": 0.9242,
+      "consumption_per_visitor": 1.0,
+      "area_m2": 0.0605,
+      "visitors": -0.0071,
+      "temperature_c": -0.0242,
+      "night_share": 0.6429,
+      "tariff": -0.3011,
+      "cost_rub": 0.2933
+    },
+    "area_m2": {
+      "consumption": 0.3798,
+      "consumption_per_m2": 0.0819,
+      "consumption_per_visitor": 0.0605,
+      "area_m2": 1.0,
+      "visitors": 0.9055,
+      "temperature_c": 0.0222,
+      "night_share": 0.0027,
+      "tariff": 0.0045,
+      "cost_rub": 0.5294
+    },
+    "visitors": {
+      "consumption": 0.3505,
+      "consumption_per_m2": 0.0783,
+      "consumption_per_visitor": -0.0071,
+      "area_m2": 0.9055,
+      "visitors": 1.0,
+      "temperature_c": 0.0243,
+      "night_share": 0.0026,
+      "tariff": 0.0035,
+      "cost_rub": 0.487
+    },
+    "temperature_c": {
+      "consumption": -0.007,
+      "consumption_per_m2": -0.0226,
+      "consumption_per_visitor": -0.0242,
+      "area_m2": 0.0222,
+      "visitors": 0.0243,
+      "temperature_c": 1.0,
+      "night_share": -0.001,
+      "tariff": 0.0079,
+      "cost_rub": -0.1346
+    },
+    "night_share": {
+      "consumption": 0.4355,
+      "consumption_per_m2": 0.6881,
+      "consumption_per_visitor": 0.6429,
+      "area_m2": 0.0027,
+      "visitors": 0.0026,
+      "temperature_c": -0.001,
+      "night_share": 1.0,
+      "tariff": -0.2319,
+      "cost_rub": 0.1848
+    },
+    "tariff": {
+      "consumption": -0.2059,
+      "consumption_per_m2": -0.3227,
+      "consumption_per_visitor": -0.3011,
+      "area_m2": 0.0045,
+      "visitors": 0.0035,
+      "temperature_c": 0.0079,
+      "night_share": -0.2319,
+      "tariff": 1.0,
+      "cost_rub": 0.3163
+    },
+    "cost_rub": {
+      "consumption": 0.5425,
+      "consumption_per_m2": 0.3358,
+      "consumption_per_visitor": 0.2933,
+      "area_m2": 0.5294,
+      "visitors": 0.487,
+      "temperature_c": -0.1346,
+      "night_share": 0.1848,
+      "tariff": 0.3163,
+      "cost_rub": 1.0
+    }
+  },
+  "interpretation": [
+    "Распределения и временные графики описывают только искусственно созданную выборку.",
+    "Аномалии генерируются известными сценариями; качество модели на них не доказывает качество на реальных ОПС.",
+    "Сравнивать абсолютные значения разных ресурсов нельзя из-за разных единиц измерения."
+  ]
+}
