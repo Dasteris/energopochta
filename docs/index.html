@@ -6,13 +6,17 @@
   <meta name="theme-color" content="#10233f">
   <title>ЭнергоПочта</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./launch.css">
-  <script type="module" src="./launch.mjs?v=dbf25c65422fd241"></script>
+  <link rel="stylesheet" href="./launch.css?v=f775a7fcb3fd9c03">
+  <script type="module" src="./launch.mjs?v=f775a7fcb3fd9c03"></script>
 </head>
 <body>
   <header class="top">
     <span>ЭнергоПочта</span>
     <span id="storage">Демо на синтетических данных</span>
+    <div id="activity" class="activity" hidden>
+      <div class="activity-track" aria-hidden="true"></div>
+      <div id="activity-text" class="activity-message" role="status" aria-live="polite"></div>
+    </div>
   </header>
   <main>
     <section id="loading" aria-labelledby="title">

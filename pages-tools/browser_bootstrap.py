@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+from shutil import copyfile
 from urllib.parse import unquote
 import hashlib
 import hmac
@@ -13,6 +14,9 @@ import jinja2
 
 base = Path('/energopochta')
 sys.path[:0] = [str(base / 'vendor'), str(base)]
+database = Path(demo_data_dir) / 'energopochta.sqlite3'
+if not database.exists():
+    copyfile(base / 'synthetic.sqlite3', database)
 os.environ.update(
     ENERGOPOCHTA_INSTANCE_DIR=demo_data_dir,
     APP_ENV='development',
@@ -59,7 +63,17 @@ werkzeug.security.generate_password_hash = portable_password_hash
 
 import app as project
 import advanced_features
+import decision_engine
 import dispatcher
+from assistant_intent import classify_question
+from browser_optimizer import optimize, PortfolioTooLarge
+
+native_optimizer = decision_engine.optimize
+decision_engine.optimize = optimize
+
+
+def enable_native_optimizer():
+    decision_engine.optimize = native_optimizer
 
 
 class DemoDate(date):
@@ -71,6 +85,7 @@ class DemoDate(date):
 project.date = advanced_features.date = dispatcher.date = DemoDate
 application = project.app
 application.config['USE_X_SENDFILE'] = False
+application.config['PROPAGATE_EXCEPTIONS'] = True
 client = application.test_client()
 with client.session_transaction(base_url=demo_origin) as session:
     session['user_id'] = project.scalar("SELECT id FROM users WHERE username='admin'")
@@ -79,11 +94,16 @@ with client.session_transaction(base_url=demo_origin) as session:
 def browser_request(method, path, query, serialized_headers, body):
     headers = json.loads(serialized_headers)
     payload = bytes(body.to_py()) if hasattr(body, 'to_py') else bytes(body)
-    response = client.open(
-        path=unquote(path), query_string=query, method=method,
-        base_url=demo_origin, data=payload, headers=headers,
-        environ_overrides={'SCRIPT_NAME': demo_prefix},
-    )
+    try:
+        response = client.open(
+            path=unquote(path), query_string=query, method=method,
+            base_url=demo_origin, data=payload, headers=headers,
+            environ_overrides={'SCRIPT_NAME': demo_prefix},
+        )
+    except PortfolioTooLarge:
+        if method != 'GET':
+            raise
+        return 0, '[]', b''
     response.direct_passthrough = False
     result = response.get_data()
     if response.mimetype == 'text/html':

@@ -73,7 +73,9 @@ async function relay(request, url, workspace, path) {
         clearTimeout(timer);
         resolve(event.data);
       };
-      workspaceWindow.postMessage({ kind: 'energopochta-request', workspace, method: request.method, path, query: url.search.slice(1), headers, body }, [channel.port2, body]);
+      const navigation = request.mode === 'navigate';
+      workspaceWindow.postMessage({ kind: 'energopochta-request', workspace, method: request.method, path, query: url.search.slice(1), headers, body,
+        navigation, requestId: navigation ? crypto.randomUUID() : null }, [channel.port2, body]);
     });
     if (reply.error) return unavailable('Во время обработки страницы произошла ошибка.', 500);
     const outputHeaders = new Headers(reply.headers);
