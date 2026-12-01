@@ -11,7 +11,7 @@
   {% if signal %}
   <div class="notice"><b>{{signal.diagnosis}} · {{signal.period}}</b>
     <p>Факт {{signal.actual_consumption}}, база сравнения {{signal.peer_consumption}}. Объектов в группе {{signal.peer_count}}.</p>
-    <p>Потенциал при назначении {{'{:,.2f}'.format(signal.estimated_monthly_saving_rub)}} ₽/мес.</p>
+    <p>Потенциал при назначении {{signal.estimated_monthly_saving_rub|ru_number(2)}} ₽/мес.</p>
   </div>
   {% endif %}
   <form method="post" class="form-grid">
@@ -26,7 +26,7 @@
     <label>Ресурс<select name="resource">{% for k,v in resource_names.items() %}<option value="{{k}}" {% if prefill.resource==k %}selected{% endif %}>{{v[0]}}</option>{% endfor %}</select></label>
     {% endif %}
     <label>Название меры<input name="title" required value="{{prefill.title}}" placeholder="Проверка графика отопления"></label>
-    <label>Плановая дата<input type="date" name="planned_date" value="{{today}}" required><small>Базовая линия — три полных календарных месяца до месяца плановой даты.</small></label>
+    <label>Плановая дата<input type="date" name="planned_date" value="{{today}}" required><small>База — три полных месяца до работы.</small></label>
     <label>Ответственный<input name="responsible" placeholder="ФИО / служба"></label>
     <label>Бюджет, ₽<input type="number" name="investment_rub" min="0" step="100" value="0"></label>
     <label class="wide">Что нужно сделать<textarea name="action" required placeholder="Проверить настройки, провести замеры, зафиксировать результат…">{{prefill.action}}</textarea></label>
@@ -60,17 +60,17 @@
         {% if x.completed_date %}<p>Работа выполнена {{x.completed_date}}</p>{% endif %}
         {% if x.work_id %}<a href="{{url_for('works_page',work_id=x.work_id,_anchor='work-journal')}}">Открыть связанную работу</a>{% endif %}
         <details class="method-note"><summary>Базовый период {{x.baseline_start}} — {{x.baseline_end}}</summary>
-          <p>В среднем за месяц {{'{:,.2f}'.format(x.baseline_avg_consumption or 0)}} ед. · {{'{:,.2f}'.format(x.baseline_avg_cost or 0)}} ₽</p>
+          <p>В среднем за месяц {{x.baseline_avg_consumption or 0|ru_number(2)}} ед. · {{x.baseline_avg_cost or 0|ru_number(2)}} ₽</p>
         </details>
       </div>
       <div class="measure-result">
         <h3>Экономический эффект</h3>
-        {% if x.signal %}<p>Потенциал при назначении <b>{{'{:,.2f}'.format(x.signal.estimated_monthly_saving_rub)}} ₽/мес.</b></p>
+        {% if x.signal %}<p>Потенциал при назначении <b>{{x.signal.estimated_monthly_saving_rub|ru_number(2)}} ₽/мес.</b></p>
         <details class="method-note"><summary>Обоснование · {{x.signal.period}}</summary>
           <p>{{x.signal.explanation}} Факт {{x.signal.actual_consumption}} · база {{x.signal.peer_consumption}} · {{x.signal.peer_count}} объектов.</p>
         </details>{% endif %}
         {% if x.status=='measured' %}
-          <b>Оценка по показаниям {{'{:,.2f}'.format(x.estimated_monthly_saving_rub)}} ₽/мес.</b>
+          <b>Оценка по показаниям {{x.estimated_monthly_saving_rub|ru_number(2)}} ₽/мес.</b>
           <small>Оценка снижения удельного потребления: {{'%+.1f'|format(x.saving_pct)}}%</small>
           <small>Период: {{x.post_start}} — {{x.post_end}}</small>
           <details class="method-note"><summary>Расчёт и сопоставимая группа</summary><p>{{x.measurement_note}}</p></details>
@@ -87,7 +87,7 @@
             <button class="btn small">{{'Пересчитать результат' if x.status=='measured' else 'Оценить результат'}}</button>
           </form>
           </details>
-        {% elif x.work_status!='completed' %}<small>Сначала завершите связанную задачу в календаре работ.</small>{% endif %}
+        {% elif x.work_status!='completed' %}<small>Сначала завершите работу.</small>{% endif %}
       </div>
     </div>
   </article>

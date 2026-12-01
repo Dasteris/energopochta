@@ -61,6 +61,38 @@ if (planFilters) {
   updatePlanState();
 }
 
+for (const picker of document.querySelectorAll("[data-option-search]")) {
+  const search = picker.querySelector("[data-search-input]");
+  const input = search.querySelector("input");
+  const select = picker.querySelector("select");
+  const empty = picker.querySelector("[data-search-empty]");
+  const [all, ...branches] = [...select.options];
+  const normalize = value => value.trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
+  const filter = () => {
+    const query = normalize(input.value);
+    const selected = select.value;
+    const matches = [];
+    for (const option of branches) {
+      if (normalize(option.textContent).includes(query)) matches.push(option);
+    }
+    const current = branches.find(option => option.value === selected);
+    if (current && !matches.includes(current)) select.replaceChildren(all, current, ...matches);
+    else select.replaceChildren(all, ...matches);
+    select.value = selected;
+    empty.hidden = matches.length > 0;
+    return matches;
+  };
+  search.hidden = false;
+  input.addEventListener("input", filter);
+  input.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    const matches = filter();
+    if (normalize(input.value) && matches.length === 1) select.value = matches[0].value;
+    if (matches.length > 0) select.focus();
+  });
+}
+
 for (const form of document.querySelectorAll("form[data-wait]")) {
   let busy = false;
   let button;

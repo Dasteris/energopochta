@@ -40,7 +40,7 @@
       </details>
       {% endif %}
     </div>
-    <a class="sidebar-assistant" href="{{url_for('assistant_page')}}" {% if request.endpoint=='assistant_page' %}aria-current="page"{% endif %}><img src="{{url_for('static',filename='volt.svg')}}" alt="" width="38" height="34"><span>Спросить Вольта</span></a>
+    <a class="sidebar-assistant" href="{{url_for('assistant_page')}}" {% if request.endpoint=='assistant_page' %}aria-current="page"{% endif %}><span class="volt-picture"><img src="{{url_for('static',filename='volt.png')}}" alt="" width="1536" height="1024"></span><span>Спросить Вольта</span></a>
     <div class="side-bottom">
       <div><b>{{roles[current_user['role']]}}</b><small>{{('ОПС ' ~ current_user['branch_id']) if current_user['branch_id'] else current_user['region'] or 'Вся сеть'}}</small></div>
       <form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="link-button">Выйти</button></form>

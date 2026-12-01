@@ -47,9 +47,9 @@ docker compose up --build
 | `SEED_DEMO_USERS` | Создавать демо-учётные записи в локальном режиме (`1`/`0`) |
 | `COOKIE_SECURE` | Установить Secure-флаг cookie при HTTPS (`1`) |
 | `PORT` | Порт приложения, по умолчанию 8000 |
-| `AI_BASE_URL` | Необязательный OpenAI-compatible endpoint |
+| `AI_BASE_URL` | Необязательный адрес локальной модели на loopback |
 | `AI_MODEL` | Название подключаемой модели |
-| `AI_API_KEY` | Необязательный ключ endpoint |
+| `AI_PROVIDER` | Режим помощника. Для сдачи используется `local` |
 
 ## Ограничения развёртывания
 

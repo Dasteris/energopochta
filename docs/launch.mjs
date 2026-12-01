@@ -1,4 +1,5 @@
 const settings = new URL('./', import.meta.url);
+const release = new URL(import.meta.url).search;
 const workspaceId = crypto.randomUUID();
 const status = document.querySelector('#status');
 const title = document.querySelector('#title');
@@ -43,7 +44,7 @@ async function acquireStorage() {
 }
 
 function startPython(save) {
-  const worker = new Worker(new URL('./python-worker.mjs', settings), { type: 'module', name: 'ЭнергоПочта' });
+  const worker = new Worker(new URL('./python-worker.mjs' + release, settings), { type: 'module', name: 'ЭнергоПочта' });
   navigator.serviceWorker.addEventListener('message', event => {
     if (event.data?.kind !== 'energopochta-request' || event.data.workspace !== workspaceId || !event.ports[0]) return;
     worker.postMessage(event.data, [event.ports[0], event.data.body]);

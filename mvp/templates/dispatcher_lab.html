@@ -23,7 +23,7 @@
 
 <section class="dispatch-actions decision-lab" id="laboratory" aria-labelledby="laboratory-title">
   <div class="dispatch-heading">
-    <div><h2 id="laboratory-title">Лаборатория решений</h2><p>Закрепляйте и исключайте меры в списке. Диспетчер заново подбирает остальной портфель.</p></div>
+    <div><h2 id="laboratory-title">Лаборатория решений</h2><p>Закрепите или исключите меру, чтобы пересобрать план.</p></div>
     <div class="product-actions">
       <a href="#decisions">К списку мер</a>
       <a class="btn" href="{{url_for('dispatcher_page', _anchor='laboratory', **dict(query, ref=reference_link))}}" data-plan-accept>{{'Заменить исходный вариант' if reference_token else 'Зафиксировать для сравнения'}}</a>
@@ -57,7 +57,7 @@
     {% if comparison.status=='infeasible' or plan.status=='infeasible' %}
       <p class="dispatch-notice">Один из вариантов недопустим при заданных ограничениях.</p>
     {% else %}
-      <p>Добавлено мер <b>{{comparison.added|length}}</b> · убрано <b>{{comparison.removed|length}}</b>. Оба варианта пересчитаны на текущих данных. Последний столбец учитывает осторожность каждого варианта.</p>
+      <p>Добавлено мер <b>{{comparison.added|length}}</b> · убрано <b>{{comparison.removed|length}}</b>. Расчёт по текущим данным.</p>
       <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
       {{portfolio_row('Исходный',comparison.metrics,comparison.params.budget,comparison.status)}}
       {{portfolio_row('Текущий',current_metrics,params.budget,plan.status)}}
@@ -69,7 +69,7 @@
   {% if plan.strategies and plan.options %}
   <details class="dispatch-method lab-detail" {% if not comparison %}open{% endif %}>
     <summary>Сравнить способы отбора</summary>
-    <p>Один список кандидатов, сметы, бюджет и горизонт. Простые способы заполняют бюджет по порядку. Все результаты оценены при текущей осторожности.</p>
+    <p>Одинаковые бюджет и горизонт. Сравнение при текущей осторожности.</p>
     <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
       {% for title, metrics, status in plan.strategies %}{{portfolio_row(title,metrics,params.budget,status)}}{% endfor %}
     </tbody></table></div>
@@ -78,7 +78,7 @@
   {% if plan.sensitivity %}
   <details class="dispatch-method lab-detail">
     <summary>Проверить при ухудшении условий</summary>
-    <p>Тарифы −10%, достижимая доля экономии −25%, сметы +20%. Допущения действуют только в этом сравнении.</p>
+    <p>Тарифы −10%, достижимая доля экономии −25%, сметы +20%. Условия стресс-сценария.</p>
     <div class="table-wrap"><table>{{portfolio_columns()}}<tbody>
       {{portfolio_row('Сохранить текущий набор',plan.sensitivity.kept,params.budget)}}
       {% if plan.sensitivity.replanned %}{{portfolio_row('Пересобрать портфель',plan.sensitivity.replanned,params.budget,plan.sensitivity.status)}}{% endif %}

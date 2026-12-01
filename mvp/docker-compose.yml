@@ -12,7 +12,6 @@ services:
       PORT: "8000"
       AI_BASE_URL: "${AI_BASE_URL:-}"
       AI_MODEL: "${AI_MODEL:-qwen2.5:7b}"
-      AI_API_KEY: "${AI_API_KEY:-}"
     volumes:
       - ./instance:/app/instance
     restart: unless-stopped

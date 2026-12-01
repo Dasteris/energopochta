@@ -43,7 +43,7 @@
   <article class="panel">
     <div class="panel-head"><div><h2>Затраты по месяцам</h2><p>До шести месяцев с показаниями</p></div><a href="{{analytics_url}}">Аналитика</a></div>
     {% for r in recent %}
-    <div class="bar-row"><span>{{r.month}}</span><div class="bar-track" aria-hidden="true"><i style="width:{{(r.cost/max_recent_cost*100)|round(1)}}%"></i></div><b>{{'{:,.0f}'.format(r.cost).replace(',',' ')}} ₽</b></div>
+    <div class="bar-row"><span>{{r.month}}</span><div class="bar-track" aria-hidden="true"><i style="width:{{(r.cost/max_recent_cost*100)|round(1)}}%"></i></div><b>{{r.cost|ru_number(0)}} ₽</b></div>
     {% else %}<p>Показаний по этим фильтрам нет.</p>{% endfor %}
   </article>
   <article class="panel">
@@ -56,12 +56,12 @@
 <section class="grid dashboard-grid">
   <article class="panel">
     <div class="panel-head"><div><h2>Затраты по ресурсам</h2><p>{{period}} · записей {{n_readings}}</p></div></div>
-    {% for r in entries %}<div class="rank-row"><a href="{{url_for('analytics',region=filters.region,type=filters.type,resource=r.resource,**{'from':first,'to':last})}}">{{historical_resources.get(r.resource,(r.resource,''))[0]}}</a><strong>{{'{:,.0f}'.format(r.cost).replace(',',' ')}} ₽</strong></div>
+    {% for r in entries %}<div class="rank-row"><a href="{{url_for('analytics',region=filters.region,type=filters.type,resource=r.resource,**{'from':first,'to':last})}}">{{historical_resources.get(r.resource,(r.resource,''))[0]}}</a><strong>{{r.cost|ru_number(0)}} ₽</strong></div>
     {% else %}<p>Нет показаний за этот месяц.</p>{% endfor %}
   </article>
   <article class="panel">
     <div class="panel-head"><div><h2>Крупнейшие затраты</h2><p>Отделения за выбранный месяц</p></div><a href="{{url_for('branches_page',region=filters.region,type=filters.type)}}">Реестр</a></div>
-    {% for b in top %}<div class="rank-row"><div><a href="{{url_for('branch_detail',branch_id=b.branch_id)}}">{{b.branch_name}}</a><small>{{b.region}}</small></div><strong>{{'{:,.0f}'.format(b.cost).replace(',',' ')}} ₽</strong></div>
+    {% for b in top %}<div class="rank-row"><div><a href="{{url_for('branch_detail',branch_id=b.branch_id)}}">{{b.branch_name}}</a><small>{{b.region}}</small></div><strong>{{b.cost|ru_number(0)}} ₽</strong></div>
     {% else %}<p>Полный рейтинг появится после загрузки показаний.</p>{% endfor %}
   </article>
 </section>

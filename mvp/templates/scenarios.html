@@ -1,4 +1,60 @@
-{% extends 'base.html' %}{% block page_title %}Расчёт окупаемости{% endblock %}{% block content %}
-<p class="journey">Задайте смету и ожидаемое снижение расхода. Для автоматического подбора мер под бюджет откройте <a href="{{url_for('dispatcher_page')}}">диспетчер</a>.</p>
-<div class="grid two">{% if current_user['role'] in ['admin','regional_manager','manager','maintenance'] %}<div class="panel"><h2>Рассчитать сценарий</h2><form method="post" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Название сценария<input name="title" placeholder="Например, замена освещения на LED"></label><label>Область расчёта<select name="branch_id"><option value="all">Вся доступная сеть</option>{% for b in branches %}<option value="{{b.branch_id}}">{{b.branch_name}} · {{b.branch_id}}</option>{% endfor %}</select></label><label>Ресурс<select name="resource">{% for k,v in resource_names.items() %}<option value="{{k}}">{{v[0]}} ({{v[1]}})</option>{% endfor %}</select></label><label>Ожидаемое снижение, %<input type="number" name="saving_pct" min="0.1" max="60" step="0.1" value="10" required></label><label>Стоимость внедрения, ₽<input type="number" name="investment_rub" min="0" step="100" value="0"></label><button class="btn primary">Рассчитать и сохранить</button></form></div>{% endif %}<div class="panel"><details><summary>Как рассчитано</summary><ul><li>База включает до шести завершённых месяцев. Отсчёт идёт от последнего завершённого месяца с показаниями.</li><li>Экономия — базовая стоимость × заданный процент снижения.</li><li>Окупаемость — инвестиции / месячная экономия.</li><li>Не учитываются изменение тарифов, сезонность, финансирование и эксплуатационные расходы.</li></ul></details>{% if result %}<div class="divider"></div><h3>{{result.title}}</h3><p>Базовый период {{result.baseline_start}} — {{result.baseline_end}} · месяцев с показаниями {{result.months}}</p><div class="grid two"><div class="kpi"><span>Экономия в месяц</span><strong>{{'{:,.0f}'.format(result.monthly_saving)}} ₽</strong></div><div class="kpi"><span>Экономия за год</span><strong>{{'{:,.0f}'.format(result.annual_saving)}} ₽</strong></div><div class="kpi"><span>Базовая стоимость/мес.</span><strong>{{'{:,.0f}'.format(result.baseline_cost)}} ₽</strong></div><div class="kpi"><span>Простой срок окупаемости</span><strong>{% if result.payback is not none %}{{'%.1f'|format(result.payback)}} мес.{% else %}—{% endif %}</strong></div></div>{% endif %}</div></div>
-<div class="panel table-panel"><h2>Сохранённые сценарии</h2><div class="table-wrap"><table><tr><th>Дата</th><th>Название</th><th>Объект</th><th>Ресурс</th><th>Снижение</th><th>Инвестиции</th><th>Экономия/год</th><th>Окупаемость</th></tr>{% for x in history %}<tr><td>{{x.created_at[:10]}}</td><td>{{x.title}}{% if x.baseline_start %}<small>{{x.baseline_start}} — {{x.baseline_end}} · месяцев с показаниями {{x.baseline_months}}</small>{% endif %}</td><td>{{x.branch_name or 'Вся доступная сеть'}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{'%.1f'|format(x.saving_pct)}}%</td><td>{{'{:,.0f}'.format(x.investment_rub)}} ₽</td><td><b>{{'{:,.0f}'.format(x.annual_saving_rub)}} ₽</b></td><td>{% if x.payback_months %}{{'%.1f'|format(x.payback_months)}} мес.{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="8">Сценарии ещё не рассчитывались.</td></tr>{% endfor %}</table></div></div>{% endblock %}
+{% extends 'base.html' %}
+{% block page_title %}Расчёт окупаемости{% endblock %}
+{% macro payback(months, investment) %}
+  {%- if investment == 0 -%}{{'Сразу' if months is not none else 'Без вложений'}}
+  {%- elif months is none -%}—
+  {%- elif months < 0.1 -%}&lt; 0,1 мес.
+  {%- else -%}{{months|ru_number(1, false, true)}} мес.
+  {%- endif -%}
+{% endmacro %}
+{% block content %}
+{% if current_user.role in ['admin','regional_manager','manager','maintenance'] %}
+<section class="panel">
+  <div class="panel-head"><h2>Параметры меры</h2><a href="{{url_for('dispatcher_page')}}">Подобрать портфель</a></div>
+  <form method="post" class="form-grid scenario-form" data-wait="Рассчитываем…">
+    <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+    <label>Название<input name="title" value="{{request.form.get('title','')}}" placeholder="Замена освещения"></label>
+    <div class="stack" data-option-search>
+      <label data-search-input hidden>Найти отделение<input type="search" placeholder="Название или номер" aria-controls="scenario-branch"></label>
+      <label>Отделение<select id="scenario-branch" name="branch_id">
+        <option value="all">Вся доступная сеть</option>
+        {% for b in branches %}<option value="{{b.branch_id}}" {% if request.form.get('branch_id') == b.branch_id|string %}selected{% endif %}>{{b.branch_name}} · {{b.branch_id}}</option>{% endfor %}
+      </select></label>
+      <small data-search-empty hidden role="status">Отделения не найдены.</small>
+    </div>
+    <label>Ресурс<select name="resource">{% for k,v in resource_names.items() %}<option value="{{k}}" {% if request.form.get('resource')==k %}selected{% endif %}>{{v[0]}} ({{v[1]}})</option>{% endfor %}</select></label>
+    <label>Ожидаемое снижение, %<input type="number" name="saving_pct" min="0.01" max="60" step="0.01" value="{{request.form.get('saving_pct','10')}}" required></label>
+    <label>Стоимость внедрения, ₽<input type="number" name="investment_rub" min="0" step="0.01" value="{{request.form.get('investment_rub','0')}}"></label>
+    <div class="wide"><button class="btn primary">Рассчитать и сохранить</button></div>
+  </form>
+</section>
+{% endif %}
+{% if result %}
+<section class="panel" aria-labelledby="scenario-result">
+  <div class="panel-head"><div><h2 id="scenario-result">{{result.title}}</h2><p>{{result.baseline_start}} — {{result.baseline_end}}</p></div></div>
+  <div class="grid four">
+    <div class="kpi"><span>Экономия в месяц</span><strong>{{result.monthly_saving|ru_number(2, false, true)}} ₽</strong></div>
+    <div class="kpi"><span>Расчётная экономия за год</span><strong>{{result.annual_saving|ru_number(0, true, true)}} ₽</strong></div>
+    <div class="kpi"><span>Базовые расходы в месяц</span><strong>{{result.baseline_cost|ru_number(2, false, true)}} ₽</strong></div>
+    <div class="kpi"><span>Окупаемость</span><strong>{{payback(result.payback, result.investment)}}</strong></div>
+  </div>
+</section>
+{% endif %}
+{% if history %}
+<section class="panel table-panel">
+  <h2>Сохранённые сценарии</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Дата</th><th>Сценарий</th><th>Объект</th><th>Ресурс</th><th>Снижение</th><th>Инвестиции</th><th>Экономия за год</th><th>Окупаемость</th></tr></thead>
+    <tbody>{% for x in history %}
+    {% set resource_name = historical_resources.get(x.resource, ('Ресурс', ''))[0] %}
+    <tr><td>{{x.created_at[:10]}}</td><td>{{x.title|replace('Снижение потребления: ' ~ x.resource ~ ' на ', resource_name ~ ' −')}}{% if x.baseline_start %}<small>{{x.baseline_start}} — {{x.baseline_end}} · мес. с показаниями {{x.baseline_months}}</small>{% endif %}</td>
+    <td>{{x.branch_name or 'Вся доступная сеть'}}</td><td>{{resource_name}}</td><td>{{x.saving_pct|ru_number(2, false, true)}}%</td>
+    <td>{{x.investment_rub|ru_number(2, false, true)}} ₽</td><td>{{x.annual_saving_rub|ru_number(2, false, true)}} ₽</td><td>{{payback(x.payback_months, x.investment_rub)}}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% else %}<p class="muted">Сохранённых сценариев пока нет.</p>{% endif %}
+<details class="panel supporting-data"><summary>Как рассчитано</summary>
+  <p>База — до шести закрытых месяцев. Месячная экономия равна базовым расходам × доля снижения. Срок окупаемости равен смете ÷ месячная экономия. Годовая оценка использует текущие допущения без поправок на сезонность, тарифы и обслуживание.</p>
+</details>
+{% endblock %}

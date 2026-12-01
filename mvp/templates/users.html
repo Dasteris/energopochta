@@ -53,7 +53,7 @@
 </div>
 <section class="panel" id="api-tokens">
   <h2>Токены интеграций</h2>
-  <p>Токен даёт доступ к API на чтение в области выбранной учётной записи.</p>
+  <p>Токен наследует права чтения учётной записи.</p>
   <form method="post" action="{{url_for('create_api_token')}}" class="filters">
     <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
     <label>Учётная запись<select name="user_id" required>

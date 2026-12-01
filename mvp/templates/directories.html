@@ -15,7 +15,7 @@
       {% endif %}
       <button class="btn primary">Добавить / обновить</button>
     </form>
-    {% if section=='resource' %}<p class="muted">Если ресурс уже используется, для новой единицы создайте отдельный код. Архивные ресурсы доступны в истории.</p>{% endif %}
+    {% if section=='resource' %}<p class="muted">Для новой единицы создайте отдельный код ресурса.</p>{% endif %}
   </details>
 {% elif current_user['role']=='admin' %}
   <details class="panel">

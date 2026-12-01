@@ -297,11 +297,12 @@ def test_assistant_totals_are_scoped_and_link_to_source(web):
     response = client.post('/assistant',data=dict(question=query,csrf_token=csrf(client))).get_data(as_text=True)
     expected = web.scalar("""SELECT SUM(cost_rub) FROM readings
                              WHERE branch_id=? AND resource='electricity' AND date LIKE '2026-10%'""",(own,))
-    assert f'{expected:,.2f}'.replace(',',' ').replace('.',',') in response
+    from ui_numbers import display_number
+    assert display_number(expected, 2) in response
     assert 'Сверить с аналитикой за этот период' in response
     synonym = client.post('/assistant',data=dict(question=query.replace('ОПС','отделении'),
                           csrf_token=csrf(client))).get_data(as_text=True)
-    assert f'{expected:,.2f}'.replace(',',' ').replace('.',',') in synonym
+    assert display_number(expected, 2) in synonym
     unresolved = client.post('/assistant',data=dict(question=query.replace(str(own),'на Вокзальной'),
                              csrf_token=csrf(client))).get_data(as_text=True)
     assert 'Укажите номер отделения' in unresolved
@@ -536,11 +537,16 @@ def test_scenario_persists_closed_baseline_and_excludes_future_reading(web):
                       [(bid,end.replace(day=1).isoformat(),50,100),(bid,first_current.isoformat(),500,1000)])
     response = client.post('/scenarios',data=dict(branch_id=bid,resource='scenario_cutoff',
                            saving_pct=10,investment_rub=100,csrf_token=csrf(client)))
-    assert 'Базовый период' in response.get_data(as_text=True)
+    assert 'Сценарий сохранён.' in response.get_data(as_text=True)
     row = web.rows("SELECT * FROM scenarios WHERE resource='scenario_cutoff'")[0]
     assert row['baseline_end'] == end.isoformat()
     assert row['baseline_months'] == 1
     assert row['monthly_saving_rub'] == 10 and row['payback_months'] == 10
+    zero = client.post('/scenarios', data=dict(branch_id=bid, resource='scenario_cutoff',
+                       saving_pct=10, investment_rub=0, csrf_token=csrf(client))).get_data(as_text=True)
+    assert 'Сразу' in zero and 'scenario_cutoff' not in zero.split('<h2 id="scenario-result">',1)[1].split('</h2>',1)[0]
+    assert web.scalar("SELECT payback_months FROM scenarios WHERE resource='scenario_cutoff' ORDER BY id DESC") == 0
+    assert 'Сразу' in client.get('/scenarios').get_data(as_text=True)
 
 
 def test_receipt_requires_acknowledgement_before_recording_a_conflicting_tariff(web, monkeypatch):
@@ -596,9 +602,9 @@ def test_resource_history_preserves_units_and_survives_archival(web):
     assert web.scalar('SELECT unit FROM dictionaries WHERE id=?',(item_id,)) == 'кг'
     client.post(f'/directories/toggle/{item_id}',data=dict(csrf_token=token))
     journal = client.get('/readings',query_string=dict(resource=code))
-    assert journal.status_code == 200 and '150.00' in journal.get_data(as_text=True)
+    assert journal.status_code == 200 and '150,00' in journal.get_data(as_text=True)
     analytic = client.get('/analytics',query_string=dict(resource=code,branch_ids=bid))
-    assert analytic.status_code == 200 and '25.00 кг' in analytic.get_data(as_text=True)
+    assert analytic.status_code == 200 and '25,00 кг' in analytic.get_data(as_text=True)
     client.post('/readings',data=dict(payload,date='2025-01-16'))
     assert web.scalar('SELECT COUNT(*) FROM readings WHERE resource=?',(code,)) == 1
 
@@ -619,7 +625,8 @@ def test_assistant_examples_and_top_excess(web, monkeypatch):
     body = response.get_data(as_text=True)
     assert '2026-10. Показано: 5' in body and 'по превышению расхода над медианой аналогов' in body
     result_table = body.split('Данные, на которых основан ответ', 1)[1]
-    excess = [float(value) for value in re.findall(r'class="excess-amount">(\d+\.\d+) ', result_table)]
+    excess = [float(value.replace('\u202f', '').replace(',', '.'))
+              for value in re.findall(r'class="excess-amount">([\d\u202f]+,\d+) ', result_table)]
     assert len(excess) == 5 and excess == sorted(excess, reverse=True) and excess[-1] > 0
     assert 'from=2026-10-01' in body and 'to=2026-10-31' in body
     missing = client.post('/assistant', data=dict(question='Какие отделения имеют наибольший перерасход электроэнергии за 2024-01?', csrf_token=csrf(client)))

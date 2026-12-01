@@ -35,27 +35,27 @@
     </div>
 
   </form>
-  <p class="muted">Для сравнения укажите начало и конец обоих периодов по границам календарных месяцев. Сравнение включает отделения с показаниями за каждый месяц обоих периодов. Сводка основного периода показывает все записи в выбранных датах.</p>
+  <details class="dispatch-method lab-detail"><summary>Условия сравнения</summary><p>Выберите полные календарные месяцы. В сравнение входят отделения с показаниями за каждый месяц обоих периодов.</p></details>
 </div>
 {% if comparison %}
 <div class="panel">
   <div class="panel-head"><div><h2>Сравнение периодов</h2><p class="muted">Основной период: {{filters.from}} — {{filters.to}} · период сравнения: {{filters.compare_from}} — {{filters.compare_to}}</p></div><span class="tag">Среднее за месяц</span></div>
   <section class="grid four">
-    <div class="kpi"><span>Потребление · основной</span><strong>{{'{:,.1f}'.format(comparison.current_monthly_consumption)}}</strong><small>{{historical_resources[resource][1]}}/мес.</small></div>
-    <div class="kpi"><span>Потребление · сравнение</span><strong>{{'{:,.1f}'.format(comparison.compare_monthly_consumption)}}</strong><small>{% if comparison.consumption_change_pct is not none %}{{'%+.1f'|format(comparison.consumption_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
-    <div class="kpi"><span>Расходы · основной</span><strong>{{'{:,.0f}'.format(comparison.current_monthly_cost)}} ₽</strong><small>в среднем за месяц</small></div>
-    <div class="kpi"><span>Расходы · сравнение</span><strong>{{'{:,.0f}'.format(comparison.compare_monthly_cost)}} ₽</strong><small>{% if comparison.cost_change_pct is not none %}{{'%+.1f'|format(comparison.cost_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
+    <div class="kpi"><span>Потребление · основной</span><strong>{{comparison.current_monthly_consumption|ru_number(1)}}</strong><small>{{historical_resources[resource][1]}}/мес.</small></div>
+    <div class="kpi"><span>Потребление · сравнение</span><strong>{{comparison.compare_monthly_consumption|ru_number(1)}}</strong><small>{% if comparison.consumption_change_pct is not none %}{{'%+.1f'|format(comparison.consumption_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
+    <div class="kpi"><span>Расходы · основной</span><strong>{{comparison.current_monthly_cost|ru_number(0)}} ₽</strong><small>в среднем за месяц</small></div>
+    <div class="kpi"><span>Расходы · сравнение</span><strong>{{comparison.compare_monthly_cost|ru_number(0)}} ₽</strong><small>{% if comparison.cost_change_pct is not none %}{{'%+.1f'|format(comparison.cost_change_pct)}}% к периоду сравнения{% else %}Нет базы для процента{% endif %}</small></div>
   </section>
-  <p class="muted">Сопоставимых отделений: {{comparison.branches}}. Отделений с неполными данными среди выбранных или имеющих показания: {{comparison.excluded}}. Денежная динамика зависит и от изменения тарифов.</p>
+  <p class="muted">Сопоставимых ОПС {{comparison.branches}} · неполные данные {{comparison.excluded}}.</p>
 </div>
 {% endif %}
 {% if branch_comparison %}
-<div class="panel table-panel"><h2>Сравнение выбранных отделений</h2><p class="muted">Основной период · средние месячные итоги по доступным данным.</p><div class="table-wrap"><table><thead><tr><th>Отделение</th><th>Месяцев с данными</th><th>Потребление / месяц</th><th>Расходы / месяц</th><th>Среднее на м²</th><th>На посетителя</th></tr></thead><tbody>{% for x in branch_comparison %}<tr><td>{{x.branch_name}}<small>{{x.region}}</small></td><td>{{x.months}}</td><td>{{'{:,.2f}'.format(x.avg_monthly_consumption)}} {{historical_resources[resource][1]}}</td><td>{{'{:,.2f}'.format(x.avg_monthly_cost)}} ₽</td><td>{{'{:.3f}'.format(x.per_m2)}}</td><td>{{'{:.4f}'.format(x.per_visitor) if x.per_visitor is not none else '—'}}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="panel table-panel"><h2>Сравнение выбранных отделений</h2><p class="muted">Основной период · средние месячные итоги по доступным данным.</p><div class="table-wrap"><table><thead><tr><th>Отделение</th><th>Месяцев с данными</th><th>Потребление / месяц</th><th>Расходы / месяц</th><th>Среднее на м²</th><th>На посетителя</th></tr></thead><tbody>{% for x in branch_comparison %}<tr><td>{{x.branch_name}}<small>{{x.region}}</small></td><td>{{x.months}}</td><td>{{x.avg_monthly_consumption|ru_number(2)}} {{historical_resources[resource][1]}}</td><td>{{x.avg_monthly_cost|ru_number(2)}} ₽</td><td>{{x.per_m2|ru_number(3)}}</td><td>{{'{:.4f}'.format(x.per_visitor) if x.per_visitor is not none else '—'}}</td></tr>{% endfor %}</tbody></table></div></div>
 {% endif %}
 {% if stats %}
 <section class="grid four">
-  <div class="kpi"><span>Потребление</span><strong><span title="{{stats.consumption|ru_number(3,false,true)}}">{{stats.consumption|ru_number(1,true,true)}}</span></strong><small>{{historical_resources[resource][1]}}</small></div>
-  <div class="kpi"><span>Стоимость</span><strong><span title="{{stats.cost|ru_number(2)}} ₽">{{stats.cost|ru_number(0,true)}} ₽</span></strong><small>за основной период</small></div>
+  <div class="kpi"><span>Потребление</span><strong title="{{stats.consumption|ru_number(3,false,true)}}">{{stats.consumption|ru_number(1,true,true)}}</strong><small>{{historical_resources[resource][1]}}</small></div>
+  <div class="kpi"><span>Стоимость</span><strong title="{{stats.cost|ru_number(2)}} ₽">{{stats.cost|ru_number(0,true)}} ₽</strong><small>за основной период</small></div>
   <div class="kpi"><span>Среднее на м²</span><strong>{{stats.per_m2|ru_number(3,false,true)}}</strong><small>{{historical_resources[resource][1]}} / м²</small></div>
   <div class="kpi"><span>На посетителя</span><strong>{{stats.per_visitor|ru_number(4,false,true)}}</strong><small>{% if stats.per_visitor is not none %}По сопоставимым данным посещаемости{% else %}Нет данных о посещаемости{% endif %}</small></div>
 </section>
@@ -71,13 +71,13 @@
       </li>{% endfor %}
     </ol>
   </div>
-  {% if grouping!='month' %}<p class="muted">Штриховка показывает периоды с данными за часть месяцев. Суммы рассчитаны по доступным показаниям.</p>{% endif %}
+  {% if grouping!='month' %}<p class="muted">Штриховка — данные за часть месяцев.</p>{% endif %}
   <details class="dispatch-method lab-detail"><summary>Значения по периодам</summary>
     <div class="table-wrap"><table><thead><tr><th>Период</th><th>Расход, {{unit}}</th><th>Стоимость, ₽</th><th>Месяцы с данными</th></tr></thead>
     <tbody>{% for point in trend %}<tr><th scope="row">{{point.label}}</th><td>{{point.consumption|ru_number(3,false,true)}}</td><td>{{point.cost|ru_number(2,false,true)}}</td><td>{{point.months}} / {{trend_months}}</td></tr>{% endfor %}</tbody></table></div>
-    <p>Показания учитываются за отчётные интервалы. Дневную и недельную динамику из них построить нельзя.</p>
+    <p>Показания сгруппированы по отчётным месяцам.</p>
   </details>
 </section>
-<div class="panel table-panel" id="branch-rank"><h2>Удельное потребление отделений</h2><nav class="work-tabs" aria-label="Рейтинг отделений">{% for code, label in [('high','Наибольшее'),('low','Наименьшее')] %}<a href="{{rank_urls[code]}}" {% if ranking==code %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}</nav><div class="table-wrap"><table><tr><th>Отделение</th><th>Регион</th><th>Среднее на м²</th><th>Стоимость</th></tr>{% for x in leaders %}<tr><td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{x.region}}</td><td><b>{{'{:.3f}'.format(x.per_m2)}}</b></td><td>{{'{:,.0f}'.format(x.cost)}} ₽</td></tr>{% endfor %}</table></div></div>
+<div class="panel table-panel" id="branch-rank"><h2>Удельное потребление отделений</h2><nav class="work-tabs" aria-label="Рейтинг отделений">{% for code, label in [('high','Наибольшее'),('low','Наименьшее')] %}<a href="{{rank_urls[code]}}" {% if ranking==code %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}</nav><div class="table-wrap"><table><tr><th>Отделение</th><th>Регион</th><th>Среднее на м²</th><th>Стоимость</th></tr>{% for x in leaders %}<tr><td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{x.region}}</td><td><b>{{x.per_m2|ru_number(3)}}</b></td><td>{{x.cost|ru_number(0)}} ₽</td></tr>{% endfor %}</table></div></div>
 {% else %}<p class="notice">За выбранный период нет данных.</p>{% endif %}
 {% endblock %}

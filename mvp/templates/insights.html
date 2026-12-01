@@ -36,12 +36,12 @@
     </dl>
     <details class="method-note"><summary>Данные для проверки</summary>
       <p>{{x.explanation}}</p>
-      <p>{{x.peer_count}} отделений в группе. Медиана пересчитана на площадь этого отделения.</p>
+      <p>{{x.peer_count}} аналогов. Медиана приведена к площади отделения.</p>
       <p>Тариф {{x.tariff}} ₽/ед. · доля устранимого перерасхода 30%.</p>
       {% for sample in x.history %}<div>{{sample.month}} · {{sample.consumption if sample.consumption is not none else 'нет показания'}}</div>{% endfor %}
     </details>
     <div class="signal-action">
-      <div><small>Потенциал в месяц</small><strong>{{'{:,.0f}'.format(x.estimated_monthly_saving_rub).replace(',',' ')}} ₽</strong></div>
+      <div><small>Потенциал в месяц</small><strong>{{x.estimated_monthly_saving_rub|ru_number(0)}} ₽</strong></div>
       {% if x.intervention_id %}
       <a class="btn" href="{{url_for('impact_page',_anchor='measure-' ~ x.intervention_id)}}">Открыть мероприятие</a>
       {% elif x.resource in resource_names and current_user.role in ['admin','regional_manager','manager','maintenance'] %}
@@ -49,7 +49,7 @@
       {% endif %}
     </div>
   </article>
-  {% else %}<p class="notice">В выбранной области нет рекомендаций. Проверьте фильтры и наличие показаний за закрытые месяцы.</p>{% endfor %}
+  {% else %}<p class="notice">Нет рекомендаций по выбранным фильтрам.</p>{% endfor %}
 </section>
 {% if pages>1 %}<nav class="signal-pagination" aria-label="Страницы рекомендаций">
   {% if page>1 %}<a class="btn" href="{{url_for('insights',page=page-1,branch_id=branch_id,resource=resource,region=filters.region,type=filters.type,month=period,priority=priority)}}">Назад</a>{% endif %}
@@ -58,17 +58,17 @@
 </nav>{% endif %}
 <details class="panel supporting-data" id="model-signals" {% if period %}open{% endif %}>
   <summary>Сигналы модели · {{detected_count}}</summary>
-  {% if detected_count > detected|length %}<small>Показаны {{detected|length}} сигналов с наибольшей оценкой. Уточните фильтры для просмотра остальных.</small>{% endif %}
+  {% if detected_count > detected|length %}<small>Показаны {{detected|length}} сигналов с наибольшей оценкой.</small>{% endif %}
   <p>Оценка модели помогает выбрать записи для проверки.</p>
   {% if detected %}<div class="table-wrap"><table><tr><th>Месяц</th><th>Отделение</th><th>Ресурс</th><th>Оценка</th><th>К истории</th></tr>
-  {% for x in detected %}<tr><td>{{x.date|string|truncate(7,True,'',0)}}</td><td>{{branch_names[x.branch_id]}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{'{:.3f}'.format(x.anomaly_score)}}</td><td>{{'{:.2f}'.format(x.history_ratio or 0)}}×</td></tr>{% endfor %}
+  {% for x in detected %}<tr><td>{{x.date|string|truncate(7,True,'',0)}}</td><td>{{branch_names[x.branch_id]}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{x.anomaly_score|ru_number(3)}}</td><td>{{x.history_ratio or 0|ru_number(2)}}×</td></tr>{% endfor %}
   </table></div>{% else %}<p>Нет сигналов по выбранным фильтрам.</p>{% endif %}
 </details>
 <details class="panel supporting-data" id="forecasts" {% if branch_id and resource %}open{% endif %}>
   <summary>Прогнозы · {{forecast|length}}</summary>
   <p>Стоимость рассчитана по последнему известному тарифу.</p>
   {% if forecast %}<div class="table-wrap"><table><tr><th>Отделение</th><th>Месяц</th><th>Ресурс</th><th>Расход</th><th>Стоимость</th></tr>
-  {% for x in forecast %}<tr><td>{{branch_names[x.branch_id]}}</td><td>{{x.forecast_date|string|truncate(7,True,'',0)}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{'{:,.2f}'.format(x.forecast_consumption)}}</td><td>{{'{:,.0f}'.format(x.forecast_cost_rub)}} ₽</td></tr>{% endfor %}
+  {% for x in forecast %}<tr><td>{{branch_names[x.branch_id]}}</td><td>{{x.forecast_date|string|truncate(7,True,'',0)}}</td><td>{{historical_resources.get(x.resource,(x.resource,''))[0]}}</td><td>{{x.forecast_consumption|ru_number(2)}}</td><td>{{x.forecast_cost_rub|ru_number(0)}} ₽</td></tr>{% endfor %}
   </table></div>{% else %}<p>Прогноз недоступен для выбранных фильтров.</p>{% endif %}
 </details>
 {% endblock %}

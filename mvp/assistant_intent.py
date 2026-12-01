@@ -76,13 +76,13 @@ def classify_question(question):
         return 'scenario'
     if any(w in q for w in ('прогноз', 'спрогноз', 'предска')) or re.search(r'следующ\w*\s+месяц', q):
         return 'forecast'
-    if any(w in q for w in ('стоил', 'потрат', 'затрат', 'расходы', 'расходов')) and not any(w in q for w in ('рассчит', 'формул', 'сниз', 'сократ', 'эконом', 'перерасход')):
+    if any(w in q for w in ('стоил', 'потрат', 'затрат', 'расходы', 'расходов', 'обошл', 'платеж', 'начисл')) and not any(w in q for w in ('рассчит', 'формул', 'сниз', 'сократ', 'эконом', 'перерасход')):
         return 'cost'
     if any(w in q for w in ('рекоменд', 'сэконом', 'эконом', 'снизить расход', 'сократить расход', 'перерасход', 'больше нормы', 'выше нормы')):
         return 'recommendations'
     if any(w in q for w in ('аномал', 'подозр', 'отклон', 'скач')):
         return 'anomalies'
-    if any(w in q for w in ('работ', 'задач', 'просроч', 'ремонт', 'поверк')):
+    if any(w in q for w in ('работ', 'задач', 'просроч', 'ремонт', 'поверк', 'заявк')):
         return 'works'
     if any(w in q for w in ('тариф', 'стоим', 'цена', 'рассчит')):
         return 'tariffs'

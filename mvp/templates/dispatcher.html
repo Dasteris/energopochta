@@ -51,13 +51,13 @@
     <label>Осторожность, % <input type="number" name="risk" min="0" max="100" step="1" required value="{{params.risk}}"></label>
     <button class="btn primary">Пересчитать план</button>
   </form>
-  <p class="dispatch-notice pending-notice" role="status" data-pending-plan hidden>Параметры изменились. Нажмите «Пересчитать план», чтобы обновить результаты.</p>
-  <p class="dispatch-hint">Задайте бюджет на улучшения и срок, за который хотите оценить эффект. Осторожность 0% опирается на центральный сценарий, 100% — на нижний.</p>
+  <p class="dispatch-notice pending-notice" role="status" data-pending-plan hidden>Параметры изменились. Пересчитайте план.</p>
+  <p class="dispatch-hint">Осторожность 0% — центральная оценка, 100% — нижняя.</p>
   <details class="dispatch-method risk-detail" {% if params.risk==100 %}open{% endif %}><summary>Как получена нижняя оценка</summary><p>Границы расхода рассчитаны по прошлым ошибкам прогноза. Номинальный уровень общего пула 80%. На синтетических эпизодах постепенного перерасхода покрытие составило 12–63%. Осторожность задаёт вес нижнего сценария при выборе мер.</p></details>
   {% if not plan.chosen %}
     <section class="dispatch-notice dispatch-empty" aria-labelledby="empty-plan-title">
       <h2 id="empty-plan-title">{{'Мероприятия не выбраны' if plan.projected else 'План пока не рассчитан'}}</h2>
-      <p>{{plan.empty_reason}} {% if plan.projected %}Базовый прогноз затрат доступен ниже.{% endif %}</p>
+      <p>{{plan.empty_reason}} </p>
       <div class="exclusion-list">
         {% for key, label in [('scheduled','Уже назначена работа'),('history','Не хватает данных'),('tariff','Нет тарифа'),('catalog','Нет сметы для ресурса'),('budget','Смета выше бюджета'),('timing','Эффект за горизонтом'),('return','Смета не покрывается'),('risk','Недостаточный эффект с учётом риска')] %}
           {% if plan.exclusions[key] %}<span>{{label}} <b>{{plan.exclusions[key]}}</b></span>{% endif %}
@@ -163,7 +163,7 @@
         {% if c.gross is defined %}<p>{{c.source}} Доли {{'%g'|format(c.shares[0] * 100)}}% / {{'%g'|format(c.shares[1] * 100)}}% / {{'%g'|format(c.shares[2] * 100)}}%. Нижняя оценка экономии {{money(c.low)}}.</p>{% endif %}
       </details>
     </article>
-    {% else %}<p class="dispatch-notice">{% if panel=='checks' %}Нет открытых проверок данных.{% elif panel=='profiles' %}Нет других доступных профилей.{% else %}Расчёт не предложил мероприятий для этой области и периода.{% endif %}</p>{% endfor %}
+    {% else %}<p class="dispatch-notice">{% if panel=='checks' %}Нет открытых проверок данных.{% elif panel=='profiles' %}Нет других доступных профилей.{% else %}Нет доступных мер.{% endif %}</p>{% endfor %}
 
     {% if pages > 1 %}<div class="pagination">
       {% if page > 1 %}<a class="btn" href="{{url_for('dispatcher_page', page=page-1, panel=panel, _anchor='decisions', **query)}}">Назад</a>{% endif %}

@@ -3,33 +3,25 @@
 {% block content %}
 <section class="panel assistant-query assistant-workspace">
   <div class="volt-profile">
-    <img src="{{url_for('static',filename='volt.svg')}}" alt="Вольт, почтовый робот с сумкой" width="220" height="188">
-    <div><h2>Я Вольт</h2><p>Помогу найти аномалии, сравнить расход и проверить работы по данным ЭнергоПочты.</p></div>
+    <span class="volt-picture"><img src="{{url_for('static',filename='volt.png')}}" alt="Вольт" width="1536" height="1024"></span>
+    <div><h2>Я Вольт</h2><p>Расходы, аномалии и работы.</p></div>
   </div>
   <form method="post" class="stack assistant-compose" data-wait="Проверяю данные…">
     <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
     <label for="assistant-question">Ваш вопрос</label>
     <textarea id="assistant-question" name="question" rows="2" maxlength="800" required placeholder="Например, сколько стоило электричество за 2026-10?">{{question}}</textarea>
     <div><button class="btn primary">Получить ответ</button></div>
-    <div class="product-actions" aria-label="Быстрые запросы">
-      {% for text, label in [
-        ('В каком регионе за прошлый месяц было больше всего аномалий?', 'Регион с наибольшим числом аномалий'),
-        ('Какие пять отделений имеют наибольший перерасход электроэнергии?', 'Топ-5 по перерасходу электричества'),
-        ('Какие работы просрочены?', 'Просроченные работы')] %}
-      <button class="btn" type="submit" name="example_question" value="{{text}}" formnovalidate>{{label}}</button>
+    <details class="assistant-more"><summary>Частые вопросы</summary><ul class="assistant-examples">
+      {% for text in ['В каком регионе за прошлый месяц было больше всего аномалий?', 'Какие пять отделений имеют наибольший перерасход электроэнергии?', 'Какие работы просрочены?', 'Сколько стоило электричество за 2026-10?', 'Какой прогноз потребления воды в ОПС 100000?'] %}
+      <li><button class="question-link" type="submit" name="example_question" value="{{text}}" formnovalidate>{{text}}</button></li>
       {% endfor %}
-    </div>
-    <details class="assistant-more"><summary>Другие примеры</summary><div class="product-actions assistant-examples">
-      {% for text in ['Сколько стоило электричество за 2026-10?', 'Какой прогноз потребления воды в ОПС 100000?', 'Какие мероприятия позволяют сократить расходы?', 'Как рассчитывается тариф?'] %}
-      <button class="btn small" type="submit" name="example_question" value="{{text}}" formnovalidate>{{text}}</button>
-      {% endfor %}
-    </div><small>Вольт отвечает по журналам и результатам моделей в вашей области доступа.</small></details>
+    </ul></details>
   </form>
 </section>
 {% if answer %}
 <section class="panel assistant-answer" aria-labelledby="assistant-answer-title">
   <p class="muted assistant-question">{{question}}</p>
-  <h2 id="assistant-answer-title">Ответ</h2>
+  <h2 id="assistant-answer-title">{{answer_heading}}</h2>
   <p>{{answer}}</p>
   {% if source %}<p><a href="{{source}}">{{'Сверить с аналитикой за этот период' if assistant_mode=='Сверка по журналу показаний' else 'Открыть источник'}}</a></p>{% endif %}
   {% if region_counts %}
@@ -51,10 +43,10 @@
     <tbody>{% for x in evidence %}
       {% set label, unit = historical_resources.get(x.get('resource'), (x.get('resource'), 'ед.')) %}
       <tr>
-      {% if 'anomaly_score' in result %}<td>{{x.date|string|truncate(7,True,'',0)}}</td><td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">ОПС {{x.branch_id}}</a></td><td>{{label}}</td><td>{{'%.3f'|format(x.anomaly_score)}}</td><td>{{'%.2f'|format(x.history_ratio or 0)}}×</td>
-      {% elif 'excess' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{label}}</td><td>{{'%.2f'|format(x.consumption)}} {{unit}}</td><td>{{'%.2f'|format(x.peer_consumption)}} {{unit}}<small>{{x.peer_count}} ОПС</small></td><td class="excess-amount">{{'%.2f'|format(x.excess)}} {{unit}}</td>
-      {% elif 'estimated_monthly_saving_rub' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{label}}</td><td>{{x.recommended_action}}</td><td>{{x.period}}</td><td>{{x.estimated_excess_consumption}} {{unit}}</td><td>{{'{:,.0f}'.format(x.estimated_monthly_saving_rub)}} ₽/мес.</td>
-      {% elif 'forecast_consumption' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">ОПС {{x.branch_id}}</a></td><td>{{x.forecast_date|string|truncate(7,True,'',0)}}</td><td>{{label}}</td><td>{{'%.2f'|format(x.forecast_consumption)}} {{unit}}</td><td>{{'{:,.0f}'.format(x.forecast_cost_rub)}} ₽</td>
+      {% if 'anomaly_score' in result %}<td>{{x.date|string|truncate(7,True,'',0)}}</td><td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">ОПС {{x.branch_id}}</a></td><td>{{label}}</td><td>{{(x.anomaly_score)|ru_number(3)}}</td><td>{{(x.history_ratio or 0)|ru_number(2)}}×</td>
+      {% elif 'excess' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{label}}</td><td>{{(x.consumption)|ru_number(2)}} {{unit}}</td><td>{{(x.peer_consumption)|ru_number(2)}} {{unit}}<small>{{x.peer_count}} ОПС</small></td><td class="excess-amount">{{(x.excess)|ru_number(2)}} {{unit}}</td>
+      {% elif 'estimated_monthly_saving_rub' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">{{x.branch_name}}</a></td><td>{{label}}</td><td>{{x.recommended_action}}</td><td>{{x.period}}</td><td>{{x.estimated_excess_consumption}} {{unit}}</td><td>{{x.estimated_monthly_saving_rub|ru_number(0)}} ₽/мес.</td>
+      {% elif 'forecast_consumption' in result %}<td><a href="{{url_for('branch_detail',branch_id=x.branch_id)}}">ОПС {{x.branch_id}}</a></td><td>{{x.forecast_date|string|truncate(7,True,'',0)}}</td><td>{{label}}</td><td>{{(x.forecast_consumption)|ru_number(2)}} {{unit}}</td><td>{{x.forecast_cost_rub|ru_number(0)}} ₽</td>
       {% else %}<td>{{x.branch_name}}</td><td><a href="{{url_for('works_page',work_id=x.work_id,_anchor='work-journal')}}">{{x.work_type}}</a></td><td>{{x.planned_date}}</td>{% endif %}
       </tr>
     {% endfor %}</tbody>

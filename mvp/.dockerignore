@@ -5,6 +5,7 @@ __pycache__
 instance/*.sqlite3
 instance/uploads/*
 .git
+.env
 
 instance/*.sqlite3-*
 instance/*.db*

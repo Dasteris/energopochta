@@ -18,6 +18,7 @@ os.environ.update(
     APP_ENV='development',
     COOKIE_SECURE='0',
     SEED_DEMO_USERS='1',
+    AI_PROVIDER='',
     AI_BASE_URL='',
     AI_API_KEY='',
 )

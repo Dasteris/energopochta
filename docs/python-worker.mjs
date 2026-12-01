@@ -1,6 +1,7 @@
 import { loadPyodide } from './runtime/pyodide.mjs';
 
 const runtime = new URL('./runtime/', import.meta.url);
+const release = new URL(import.meta.url).search;
 let server;
 let python;
 let analyticsReady;
@@ -15,7 +16,7 @@ function sync(fs, read) {
 
 async function start({ save, prefix, origin, databaseName }) {
   progress('Загружаем Python и модули расчёта');
-  const data = fetch(new URL('./server-bundle.zip', import.meta.url));
+  const data = fetch(new URL('./server-bundle.zip' + release, import.meta.url));
   python = await loadPyodide({ indexURL: runtime.href });
   await python.loadPackage(['pandas', 'scipy', 'jinja2', 'click', 'pillow']);
   progress('Загружаем показания и настройки отделений');
@@ -52,7 +53,7 @@ async function start({ save, prefix, origin, databaseName }) {
 
 async function loadAnalytics() {
   const [response] = await Promise.all([
-    fetch(new URL('./ml-models.zip', import.meta.url)),
+    fetch(new URL('./ml-models.zip' + release, import.meta.url)),
     python.loadPackage('scikit-learn'),
   ]);
   if (!response.ok) throw new Error(`Missing models (${response.status})`);

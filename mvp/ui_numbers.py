@@ -17,7 +17,7 @@ def display_number(value, decimals=0, compact=False, trim=False):
                 suffix = ' ' + unit
                 decimals = 1
                 break
-    displayed = f'{number:,.{decimals}f}'
+    displayed = f'{number:,f}' if decimals is None else f'{number:,.{decimals}f}'
     if trim and '.' in displayed:
         displayed = displayed.rstrip('0').rstrip('.')
     return displayed.replace(',', '\u202f').replace('.', ',') + suffix
@@ -27,4 +27,8 @@ def display_money(cents, compact=False):
     return display_number(Decimal(cents) / 100, 0 if compact else 2, compact, trim=True) + ' ₽'
 
 
-DISPLAY_FILTERS = {'ru_number': display_number, 'money': display_money}
+def display_exact(value):
+    return display_number(value, decimals=None, trim=True)
+
+
+DISPLAY_FILTERS = {'ru_number': display_number, 'ru_exact': display_exact, 'money': display_money}

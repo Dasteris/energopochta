@@ -73,7 +73,8 @@ class ProjectIntegrityTests(unittest.TestCase):
             self.assertIn(route, source)
         self.assertIn('status=\'measured\'', source)
         self.assertIn('Обязательно сверьте цифры', source)
-        self.assertIn('AI_BASE_URL', source)
+        self.assertIn('AssistantModel.from_env', source)
+        self.assertIn('OPENROUTER_MODEL', (ROOT / 'assistant_llm.py').read_text(encoding='utf-8'))
 
     def test_all_post_forms_include_csrf_token(self):
         for path in (ROOT / 'templates').glob('*.html'):

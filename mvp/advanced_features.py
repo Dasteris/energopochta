@@ -10,7 +10,6 @@ import uuid
 import json
 from collections import Counter, defaultdict
 from statistics import median
-from urllib.request import Request, urlopen
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from math import isclose
@@ -18,6 +17,8 @@ from math import isclose
 from flask import abort, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import HTTPException
 from assistant_intent import parse_question, distinct_branches
+from assistant_llm import AssistantModel
+from ui_numbers import display_number
 from decision_engine import active_conflicts
 from domain import ValidationError, parse_date, finite_number, resolve_tariff, estimate_impact, reading_cost, MONTHLY_VISITORS_SQL
 
@@ -141,6 +142,7 @@ def register_advanced_routes(app, helpers):
         region_counts = []
         question = ''
         assistant_mode = 'Локальный ответ'
+        answer_heading = 'Ответ'
         source = None
         if request.method == 'POST':
             question = (request.form.get('example_question') or request.form.get('question', '')).strip()[:800]
@@ -151,10 +153,15 @@ def register_advanced_routes(app, helpers):
             regions = {r['region'] for r in rows('SELECT DISTINCT region FROM branches')}
             resources = resource_catalog(active_only=False)
             query = parse_question(question, date.today(), regions, resources)
-            intent, period, resource = query.metric, query.period, query.resource
-            branch_id, top_count = query.branch_id, query.limit
+            branch_id = query.branch_id
             allowed = {bid for bid, region in branch_regions.items()
                        if (branch_id is None or bid == branch_id) and (not query.region or region == query.region)}
+            permitted = bool(allowed) and not query.branch_reference_missing
+            model = AssistantModel.from_env(ROOT) if permitted and question else None
+            if model:
+                query = model.interpret(question, query)
+            intent, period, resource = query.metric, query.period, query.resource
+            top_count = query.limit
             source_filters = {'branch_id': branch_id, 'region': query.region, 'resource': resource, 'month': period}
             reference_missing = query.branch_reference_missing
             excess_ranking = intent == 'recommendations' and top_count and any(
@@ -182,7 +189,7 @@ def register_advanced_routes(app, helpers):
                                    WHERE r.date BETWEEN ? AND ? AND r.resource=?'''+where,(start,end,resource,*args))[0]
                     label = resource_catalog(active_only=False).get(resource,(resource,''))[0]
                     if cost['records']:
-                        amount = f'{cost["total"]:,.2f}'.replace(',',' ').replace('.',',')
+                        amount = display_number(cost['total'], 2)
                         answer = f'{label}, {period} — {amount} ₽ по {cost["records"]} записям из {cost["covered"]} отделений.'
                         source = url_for('analytics',resource=resource,region=query.region,branch_ids=[branch_id] if branch_id is not None else [],
                                          **{'from':start,'to':end})
@@ -261,7 +268,8 @@ def register_advanced_routes(app, helpers):
                 if len(evidence) == 1:
                     row = evidence[0]
                     name, unit = resources.get(row['resource'], (row['resource'], 'ед.'))
-                    answer = f'{name}, ОПС {row["branch_id"]}, {str(row["forecast_date"])[:7]} — {row["forecast_consumption"]:,.2f} {unit}. ' + answer
+                    amount = display_number(row['forecast_consumption'], 2)
+                    answer = f'{name}, ОПС {row["branch_id"]}, {str(row["forecast_date"])[:7]} — {amount} {unit}. ' + answer
                 if evidence:
                     source = url_for('insights', _anchor='forecasts', branch_id=branch_id, resource=resource, region=query.region)
                 if not evidence:
@@ -289,7 +297,7 @@ def register_advanced_routes(app, helpers):
                 today = date.today().isoformat()
                 late = 'w.planned_date<?'
                 count = rows(f'SELECT COUNT(*) open, SUM({late}) overdue'+scope,(today,*work_args))[0]
-                only_overdue = 'просроч' in q
+                only_overdue = any(term in q for term in ('просроч', 'с задержк', 'вышел срок'))
                 if only_overdue:
                     scope += f' AND {late}'
                     work_args += (today,)
@@ -312,44 +320,12 @@ def register_advanced_routes(app, helpers):
                 answer = ('Для оценки инвестиции откройте «Расчёт окупаемости». Выберите объект и ресурс, задайте ожидаемое снижение потребления и стоимость мероприятия. '
                           'Сервис рассчитает месячный и годовой эффект, а также простой срок окупаемости. Результат зависит от введённых предположений.')
             else:
-                answer = ('Я — отраслевой помощник ЭнергоПочты. Могу объяснить расчёт тарифов, найти сигналы аномалий, '
-                          'показать рекомендации и прогнозы, проверить незавершённые работы или помочь рассчитать сценарий экономии. '
-                          'Ответы формируются из данных системы и заранее определённых правил.')
-            # Optional OpenAI-compatible endpoint (for example, local Ollama with Qwen).
-            # No external model is contacted unless an operator explicitly configures AI_BASE_URL.
-            base_url = os.environ.get('AI_BASE_URL', '').strip().rstrip('/')
-            if base_url and question and intent in ('tariffs', 'scenario') and not reference_missing and (branch_id is None or branch_id in allowed) and (not query.region or allowed):
-                try:
-                    safe_rows = []
-                    for item in evidence[:8]:
-                        safe_rows.append({k: str(item.get(k, '')) for k in (
-                            'branch_id', 'branch_name', 'date', 'resource', 'anomaly_score', 'history_ratio',
-                            'explanation', 'recommended_action', 'estimated_monthly_saving_rub',
-                            'forecast_date', 'forecast_consumption', 'forecast_cost_rub',
-                            'work_type', 'planned_date', 'status') if k in item})
-                    payload = {
-                        'model': os.environ.get('AI_MODEL', 'qwen2.5:7b'),
-                        'temperature': 0.2,
-                        'messages': [
-                            {'role': 'system', 'content': 'Ты отраслевой помощник системы энергоэффективности ОПС. Отвечай по-русски, кратко и предметно. Используй только переданные факты. Не выдумывай показатели, не называй сигнал аномалии доказанной неисправностью, не обещай гарантированную экономию. Если данных недостаточно, скажи об этом. Укажи, что данные демонстрационные.'},
-                            {'role': 'user', 'content': 'Вопрос: ' + question + '\n\nПредварительный ответ и правила системы: ' + str(answer) + '\n\nДоступные подтверждающие строки: ' + json.dumps(safe_rows, ensure_ascii=False)}
-                        ]
-                    }
-                    headers = {'Content-Type': 'application/json'}
-                    api_key = os.environ.get('AI_API_KEY', '').strip()
-                    if api_key:
-                        headers['Authorization'] = 'Bearer ' + api_key
-                    req = Request(base_url + '/chat/completions', data=json.dumps(payload).encode('utf-8'), headers=headers, method='POST')
-                    with urlopen(req, timeout=12) as response:
-                        response_data = json.loads(response.read().decode('utf-8'))
-                    generated = response_data['choices'][0]['message']['content'].strip()
-                    if generated:
-                        answer = generated
-                        assistant_mode = 'Подключённая модель: ' + os.environ.get('AI_MODEL', 'qwen2.5:7b')
-                except Exception:
-                    assistant_mode = 'Локальный экспертный режим (LLM недоступна; использован резервный ответ)'
+                answer = 'Уточните вопрос или выберите пример в разделе «Частые вопросы».'
+            if model and not model.failed and permitted:
+                answer_heading = model.answer_heading(intent, evidence or region_counts, source)
         return render_template('assistant.html', question=question, answer=answer, evidence=evidence,
-                               assistant_mode=assistant_mode, source=source, region_counts=region_counts)
+                               assistant_mode=assistant_mode, source=source, region_counts=region_counts,
+                               answer_heading=answer_heading)
 
     @app.route('/scenarios', methods=['GET', 'POST'])
     @login_required
@@ -364,7 +340,8 @@ def register_advanced_routes(app, helpers):
                 if bid is not None:
                     assert_branch_access(bid)
                 resource = request.form['resource']
-                if resource not in resource_catalog():
+                available_resources = resource_catalog()
+                if resource not in available_resources:
                     raise ValueError('Неизвестный ресурс')
                 saving_pct = finite_number(request.form.get('saving_pct'), 'Процент экономии', minimum=0.01, maximum=60)
                 investment = finite_number(request.form.get('investment_rub') or 0, 'Инвестиции', minimum=0)
@@ -403,7 +380,8 @@ def register_advanced_routes(app, helpers):
                 monthly_saving = baseline_cost * saving_pct / 100
                 annual_saving = monthly_saving * 12
                 payback = investment / monthly_saving if monthly_saving > 0 else None
-                title = request.form.get('title', '').strip() or f'Снижение потребления: {resource} на {saving_pct:g}%'
+                label = available_resources[resource][0]
+                title = request.form.get('title', '').strip() or f'{label} −{display_number(saving_pct, 2, trim=True)}%'
                 with db() as c:
                     c.execute('''INSERT INTO scenarios(title,branch_id,resource,saving_pct,investment_rub,baseline_monthly_consumption,
                                  baseline_monthly_cost,monthly_saving_rub,annual_saving_rub,payback_months,created_by,created_at,
@@ -419,7 +397,7 @@ def register_advanced_routes(app, helpers):
                           'baseline_consumption': baseline_consumption, 'monthly_saving': monthly_saving,
                           'annual_saving': annual_saving, 'payback': payback, 'saving_pct': saving_pct,
                           'investment': investment, 'resource': resource}
-                flash('Сценарий рассчитан и сохранён. Это оценка при заданном допущении, а не обещание экономии.', 'success')
+                flash('Сценарий сохранён.', 'success')
             except HTTPException:
                 raise
             except Exception as exc:
@@ -494,7 +472,7 @@ def register_advanced_routes(app, helpers):
                                current_user()['id'], datetime.now().isoformat(timespec='seconds'),
                                signal_period if signal else None, json.dumps(signal, ensure_ascii=False, allow_nan=False) if signal else None))
                 audit_event('create', 'intervention', work_id, {'branch_id': bid, 'resource': resource, 'baseline_start': baseline_start.isoformat(), 'baseline_end': baseline_end.isoformat()})
-                flash('Мероприятие создано и связано с задачей календаря. База рассчитана по трём полным месяцам.', 'success')
+                flash('Мероприятие добавлено в календарь.', 'success')
                 return redirect(url_for('impact_page',_anchor='impact-journal'))
             except HTTPException:
                 raise

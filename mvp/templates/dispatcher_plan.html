@@ -4,19 +4,19 @@
 <section class="dispatch dispatch-actions">
   <div class="dispatch-heading">
     <div><h2>{{'Проверка данных' if evidence.diagnostic else 'Работы по энергоэффективности'}}</h2>
-    <p>Срез {{evidence.period}} · {{items|length}} задач · смета {{'{:,.2f}'.format(evidence.spent / 100).replace(',', ' ').replace('.', ',')}} ₽</p>
-    {% if not evidence.diagnostic %}<p>{{params.region or 'Вся доступная сеть'}} · бюджет {{'{:,.2f}'.format(params.budget / 100).replace(',', ' ').replace('.', ',')}} ₽ · горизонт {{params.horizon}} мес. · осторожность {{params.risk}}%</p>{% endif %}</div>
+    <p>Срез {{evidence.period}} · {{items|length}} задач · смета {{evidence.spent|money}}</p>
+    {% if not evidence.diagnostic %}<p>{{params.region or 'Вся доступная сеть'}} · бюджет {{params.budget|money}} · горизонт {{params.horizon}} мес. · осторожность {{params.risk}}%</p>{% endif %}</div>
     <a class="btn" href="{{url_for('dispatcher_page')}}">В диспетчер</a>
   </div>
   {% for row, item in items %}
   <article class="dispatch-saved-row">
     <div><a href="{{url_for('branch_detail',branch_id=row.branch_id)}}">{{item.branch_name}}</a><small>{{historical_resources.get(row.resource, (row.resource, ''))[0]}}</small></div>
     <div><b>{{item.title}}</b><small>{{item.reason}} · {{item.planned_date}}</small>
-    {% if item.source is defined %}<small>{{item.source}} Центральная экономия за горизонт {{'{:,.2f}'.format(item.gross / 100).replace(',', ' ').replace('.', ',')}} ₽.</small>{% endif %}</div>
+    {% if item.source is defined %}<small>{{item.source}} Центральная экономия за горизонт {{item.gross|money}}.</small>{% endif %}</div>
     <div><a href="{{url_for('works_page',work_id=row.work_id,_anchor='work-journal')}}">Открыть работу №{{row.work_id}}</a>
     {% if row.intervention_id %}<br><a href="{{url_for('impact_page',_anchor='measure-' ~ row.intervention_id)}}">Проверка эффекта</a>{% endif %}</div>
   </article>
   {% endfor %}
-  {% if not evidence.diagnostic %}<p class="dispatch-notice">Фактический эффект можно оценить после завершения работы и трёх полных месяцев показаний.</p>{% endif %}
+  {% if not evidence.diagnostic %}<p class="dispatch-notice">Для оценки нужны три полных месяца показаний после работы.</p>{% endif %}
 </section>
 {% endblock %}
